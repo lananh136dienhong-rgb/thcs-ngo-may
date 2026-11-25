@@ -128,6 +128,24 @@ function apiHsEditFile_(u, r) {
   return true;
 }
 
+// ===================== ĐỔI TÊN TỆP THÀNH PHẦN =====================
+// Đổi tên hiển thị và tên tệp trong Drive; luôn giữ nguyên đuôi tệp (.pdf, .docx…). Làm được cả khi AI đang đọc.
+function apiHsRenameFile_(u, r) {
+  clerk_(u);
+  const d = hsDoc_(r.docId);
+  if (d.hs_id === HS_DRAFT && d.uploaded_by !== u.user_id && !isAdmin_(u)) throw new AppError('Tệp này thuộc hồ sơ đang tiếp nhận của người khác', 'FORBIDDEN');
+  const old = String(d.name), dot = old.lastIndexOf('.'), ext = dot > 0 ? old.slice(dot) : '';
+  let base = str_(r.name, 180, 'Tên tệp', true).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (ext && base.toLowerCase().slice(-ext.length) === ext.toLowerCase()) base = base.slice(0, -ext.length).trim();
+  if (!base) throw new AppError('Tên tệp không được để trống', 'BAD');
+  const name = base + ext;
+  if (name === old) return { name: name };
+  try { DriveApp.getFileById(d.drive_file_id).setName(name); }
+  catch (e) { console.error(e); throw new AppError('Không đổi được tên tệp trong Drive. Hãy kiểm tra quyền của thư mục văn bản.', 'SERVER'); }
+  Db.update('Documents', d._row, { name: name });
+  return { name: name };
+}
+
 // ===================== XÓA TỆP THÀNH PHẦN =====================
 function hsRemoveDoc_(d) {
   const rest = hsDocs_(d.hs_id).filter(function (x) { return x.doc_id !== d.doc_id; });

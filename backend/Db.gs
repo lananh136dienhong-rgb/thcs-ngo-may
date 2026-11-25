@@ -24,7 +24,9 @@ const SCHEMA = {
   // ---- Sổ công văn đến ----
   HoSo: ['hs_id', 'so_den', 'idest', 'trich_yeu', 'linh_vuc', 'status', 'leader_id', 'created_by', 'created_at', 'updated_at', 'is_deleted'],
   LinhVuc: ['lv_id', 'name', 'active'],
-  HsReceivers: ['user_id', 'added_by', 'added_at']   // leader được tiếp nhận hồ sơ (Hiệu trưởng chọn trong mục Cài đặt)
+  HsReceivers: ['user_id', 'added_by', 'added_at'],   // leader được tiếp nhận hồ sơ (Hiệu trưởng chọn trong mục Cài đặt)
+  // ---- Bảng tin (BangTin.gs): thông báo chung do văn thư đăng, tự xóa sau 30 ngày ----
+  Announcements: ['ann_id', 'title', 'content', 'created_by', 'created_at']
 };
 
 const Db = (function () {
@@ -126,6 +128,13 @@ const Db = (function () {
     sheet(n).appendRow(head(n).map(function (c) { return obj[c] === undefined ? '' : safe(obj[c]); }));
     dropCache(n);
   }
+  // Ghi nhiều dòng bằng MỘT lần gọi Sheets (nhanh hơn nhiều so với appendRow từng dòng).
+  function appendMany(n, objs) {
+    if (!objs.length) return;
+    const h = head(n), sh = sheet(n);
+    sh.getRange(sh.getLastRow() + 1, 1, objs.length, h.length).setValues(objs.map(function (o) { return h.map(function (c) { return o[c] === undefined ? '' : safe(o[c]); }); }));
+    dropCache(n);
+  }
   function update(n, row, patch) {
     // Ghi lại CẢ dòng: các ô không đổi cũng phải qua safe(), nếu không Sheets sẽ đổi "0905..." thành số (mất số 0)
     // và biến chuỗi bắt đầu bằng "=" thành công thức.
@@ -169,5 +178,5 @@ const Db = (function () {
     });
     return prefix + String(m + 1).padStart(pad, '0');
   }
-  return { all: all, append: append, update: update, removeWhere: removeWhere, refresh: refresh, nextId: nextId, clearAll: clearAll };
+  return { all: all, append: append, appendMany: appendMany, update: update, removeWhere: removeWhere, refresh: refresh, nextId: nextId, clearAll: clearAll };
 })();

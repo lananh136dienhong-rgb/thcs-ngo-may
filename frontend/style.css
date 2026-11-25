@@ -102,3 +102,10 @@ body.busy::before{content:"";position:fixed;top:0;left:0;height:3px;width:100%;z
 .ovlink{cursor:pointer;border-radius:8px}.ovlink:hover{background:var(--hi)}
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ovh .btn{white-space:nowrap;flex:none}
+.dlx{border:0;background:none;color:var(--mut);cursor:pointer;font-size:13px;padding:0 4px;margin-left:4px;border-radius:6px;vertical-align:baseline}.dlx:hover{color:var(--bt);background:var(--hi)}
+.lnk{border:0;background:none;color:var(--bt);cursor:pointer;font:inherit;font-size:12px;font-weight:700;padding:2px 4px;margin-left:6px}.lnk:hover{text-decoration:underline}.lnk.r{color:#d23b3b}
+.rnf{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rnf input{flex:1 1 220px;min-width:0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-weight:700}
+.ann{margin-bottom:14px}.annit{padding:12px 0;border-top:1px solid var(--line)}.annh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.annh b{font-size:15px}
+.annc{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;line-height:1.5}
+.annf{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid var(--line)}.annf input,.annf textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;resize:vertical}
+.ovlist{position:relative}.ovlist.scr{overflow-y:auto;overscroll-behavior:contain;padding-right:6px;border-bottom:1px solid var(--line);scrollbar-width:thin}

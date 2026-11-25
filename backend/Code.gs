@@ -29,7 +29,8 @@ const WRITE_ACTIONS = ['readNotifs', 'createTask', 'editTask', 'deleteTask', 'ac
   'requestExt', 'decideExt', 'extendTask', 'approveTask', 'requestMore', 'addAssignee', 'removeAssignee', 'sendMsg',
   'confirmDoc', 'deleteDoc', 'addTag', 'renameTag', 'deleteTag', 'updateProfile', 'addUser', 'updateUser', 'setUserActive', 'setUserRole', 'deleteUser', 'approveSuggestion', 'skipSuggestion', 'addAgency', 'renameAgency', 'deleteAgency',
   // Sổ công văn đến (HoSo.gs)
-  'hsCreate', 'hsSave', 'hsConfirm', 'hsEditFile', 'hsRemoveFile', 'hsUpdate', 'hsTake', 'hsSetLeader', 'hsAssign', 'hsDelete', 'lvAdd', 'lvDelete', 'rcvAdd', 'rcvRemove'];
+  'hsCreate', 'hsSave', 'hsConfirm', 'hsEditFile', 'hsRemoveFile', 'hsUpdate', 'hsTake', 'hsSetLeader', 'hsAssign', 'hsDelete', 'lvAdd', 'lvDelete', 'rcvAdd', 'rcvRemove',
+  'hsRenameFile', 'annCreate', 'annDelete'];
 
 // Cơ quan ban hành MẶC ĐỊNH (chỉ dùng để tạo dữ liệu ban đầu trong sheet Agencies; sau đó Hiệu trưởng tự thêm/sửa/xóa trên website).
 // Mã là tiền tố tên thư mục trong Drive; folder là tên thư mục sẽ tạo nếu chưa có.
@@ -54,7 +55,7 @@ class AppError extends Error {
 }
 
 // Số phiên bản backend: mở địa chỉ /exec trên trình duyệt để xem đang chạy bản nào (giúp biết đã Deploy đúng hay chưa).
-const APP_VERSION = 'hs-3';
+const APP_VERSION = 'hs-4';
 function doGet() { return out_({ ok: true, data: 'THCS Ngô Mây API đang chạy, phiên bản ' + APP_VERSION }); }
 
 function doPost(e) {

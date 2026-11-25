@@ -16,9 +16,11 @@ function routes_() {
     addTag: apiAddTag_, renameTag: apiRenameTag_, deleteTag: apiDeleteTag_, updateProfile: apiUpdateProfile_,
     addUser: apiAddUser_, updateUser: apiUpdateUser_, setUserActive: apiSetUserActive_, setUserRole: apiSetUserRole_, deleteUser: apiDeleteUser_,
     // Sổ công văn đến (HoSo.gs)
-    hsUploadFile: apiHsUploadFile_, hsCreate: apiHsCreate_, hsSave: apiHsSave_, hsConfirm: apiHsConfirm_, hsEditFile: apiHsEditFile_, hsRemoveFile: apiHsRemoveFile_, hsUpdate: apiHsUpdate_,
+    hsUploadFile: apiHsUploadFile_, hsCreate: apiHsCreate_, hsSave: apiHsSave_, hsConfirm: apiHsConfirm_, hsEditFile: apiHsEditFile_, hsRenameFile: apiHsRenameFile_, hsRemoveFile: apiHsRemoveFile_, hsUpdate: apiHsUpdate_,
     hsTake: apiHsTake_, hsSetLeader: apiHsSetLeader_, hsAssign: apiHsAssign_, hsDelete: apiHsDelete_,
-    lvAdd: apiLvAdd_, lvDelete: apiLvDelete_, rcvAdd: apiRcvAdd_, rcvRemove: apiRcvRemove_
+    lvAdd: apiLvAdd_, lvDelete: apiLvDelete_, rcvAdd: apiRcvAdd_, rcvRemove: apiRcvRemove_,
+    // Bảng tin (BangTin.gs)
+    annCreate: apiAnnCreate_, annDelete: apiAnnDelete_
   };
 }
 
@@ -32,7 +34,8 @@ function apiBootstrap_(u) {
     tags: Db.all('DocTags').filter(function (t) { return yes_(t.active); }).map(function (t) { return t.tag_name; }),
     maxFileMB: CFG.MAX_FILE_MB,
     // Sổ công văn đến: danh sách hồ sơ (admin, văn thư, leader được tiếp nhận), lĩnh vực, người được tiếp nhận hồ sơ
-    hs: hsView_(u), lvs: lvs_(), rcv: rcvView_(u)
+    hs: hsView_(u), lvs: lvs_(), rcv: rcvView_(u),
+    ann: annView_()   // Bảng tin: mọi cấp đều thấy
   };
 }
 function apiGetTask_(u, r) { return tasksView_(u, String(r.id))[0] || null; }

@@ -632,6 +632,37 @@ console.log('\n== 23. Sổ công văn đến: hồ sơ → tệp thành phần')
   const k1=up('vt','7003.pdf').data;r=call('hsSave',T.vt,{idest:'7003/SYT',so:1152});ctx.aiSweep();
   r=call('hsConfirm',T.admin,{hsId:r.data.id,lv:'Học sinh – Y tế'});ok(r.ok&&bs(T.anh).docs.some(d=>d.id==k1.id&&d.ok),'Hiệu trưởng cũng xác nhận được hồ sơ đã lưu (khi văn thư vắng)');
   const fl0=ctx.SpreadsheetApp.flushes;call('hsUpdate',T.admin,{hsId:r.data.id,lv:'Chuyên môn'});ok(ctx.SpreadsheetApp.flushes>fl0,'ghi hẳn xuống Sheet trước khi nhả khóa (tránh AI ghi đè thao tác Lưu)');
+  // Đổi tên tệp thành phần (giữ đuôi tệp, đổi cả tên trong Drive)
+  const rn=up('vt','scan_0001.pdf').data;
+  r=call('hsRenameFile',T.vt,{docId:rn.id,name:'Công văn 123/UBND'});ok(r.ok&&r.data.name=='Công văn 123 UBND.pdf','đổi tên giữ đuôi .pdf, bỏ ký tự không hợp lệ: '+(r.data&&r.data.name||r.error));
+  ok(bs(T.vt).docs.find(d=>d.id==rn.id).n=='Công văn 123 UBND.pdf','tên mới hiện trong danh sách tệp');
+  const rdoc=ctx.Db.all('Documents').find(d=>d.doc_id==rn.id);ok(ctx.DriveApp.getFileById(rdoc.drive_file_id).getBlob().getName()=='Công văn 123 UBND.pdf','tên tệp trong Drive cũng đổi');
+  r=call('hsRenameFile',T.vt,{docId:rn.id,name:'Bản chính.PDF'});ok(r.ok&&r.data.name=='Bản chính.pdf','gõ cả đuôi tệp thì không bị lặp đuôi');
+  r=call('hsRenameFile',T.vt,{docId:rn.id,name:'   '});ok(!r.ok,'không cho tên trống');
+  r=call('hsRenameFile',T.anh,{docId:rn.id,name:'x'});ok(!r.ok&&r.code=='FORBIDDEN','nhân viên không đổi tên được');
+  call('hsRemoveFile',T.vt,{docId:rn.id});
+
+  // Bảng tin: văn thư đăng, mọi người nhận thông báo, tự xóa sau 30 ngày
+  const nUsers=ctx.Db.all('Users').filter(x=>ctx.yes_(x.active)&&!ctx.yes_(x.is_deleted)).length;
+  r=call('annCreate',T.anh,{title:'x',content:'y'});ok(!r.ok&&r.code=='FORBIDDEN','nhân viên không đăng được Bảng tin');
+  r=call('annCreate',T.tt,{title:'x',content:'y'});ok(!r.ok,'quản lý không đăng được Bảng tin');
+  r=call('annCreate',T.vt,{title:'',content:'y'});ok(!r.ok&&/Tiêu đề/.test(r.error),'cần tiêu đề');
+  r=call('annCreate',T.vt,{title:'Họp hội đồng sư phạm',content:'14h00 thứ Sáu tại phòng họp tầng 2.\nĐề nghị đi đúng giờ.'});
+  ok(r.ok&&r.data.sent==nUsers-1,'gửi cho mọi người đang hoạt động trừ người đăng: '+(r.data&&r.data.sent)+'/'+(nUsers-1));
+  const A1=r.data.id;
+  ok(['anh','tt','admin','vt'].every(k=>bs(T[k]).ann.some(a=>a.id==A1&&a.left==30&&/phòng họp/.test(a.c))),'mọi cấp đều thấy trên Bảng tin, còn 30 ngày');
+  ok(bs(T.anh).notifs.some(n=>n.id==A1&&n.t=='Bảng tin: Họp hội đồng sư phạm'),'nhân viên nhận thông báo chuông');
+  ok(!bs(T.vt).notifs.some(n=>n.id==A1),'người đăng không nhận thông báo của chính mình');
+  r=call('annDelete',T.anh,{id:A1});ok(!r.ok,'nhân viên không xóa được');
+  r=call('annCreate',T.vt,{title:'Thông báo cũ',content:'z'});const A2=r.data.id;
+  const old=ctx.Db.all('Announcements').find(a=>a.ann_id==A2);ctx.Db.update('Announcements',old._row,{created_at:ctx.addDays_(ctx.today_(),-30)+'T08:00:00'});
+  ok(!bs(T.anh).ann.some(a=>a.id==A2)&&bs(T.anh).ann.some(a=>a.id==A1),'thông báo đăng đủ 30 ngày không còn hiện');
+  const keep=ctx.Db.all('Announcements').find(a=>a.ann_id==A1);ctx.Db.update('Announcements',keep._row,{created_at:ctx.addDays_(ctx.today_(),-29)+'T08:00:00'});
+  ok(bs(T.anh).ann.find(a=>a.id==A1).left==1,'đăng 29 ngày trước: còn 1 ngày');
+  const cl=ctx.dailyCleanup();ok(cl.announcements==1&&!ctx.Db.all('Announcements').some(a=>a.ann_id==A2)&&!ctx.Db.all('Notifications').some(n=>n.task_id==A2),'dọn hằng ngày xóa hẳn thông báo hết hạn và thông báo chuông đi kèm');
+  r=call('annDelete',T.admin,{id:A1});ok(r.ok&&!bs(T.anh).ann.length&&!bs(T.anh).notifs.some(n=>n.id==A1),'Hiệu trưởng xóa được, thông báo chuông cũng mất');
+  r=call('annCreate',T.vt,{title:'Lịch trực',content:'x'});r=call('annDelete',T.vt,{id:r.data.id});ok(r.ok,'văn thư xóa được thông báo của mình');
+
   // phân quyền
   ok(call('setUserRole',T.admin,{id:'U020',role:'staff'}).ok&&call('setUserRole',T.admin,{id:'U020',role:'secretary'}).ok,'đổi phân quyền secretary qua lại');
   ok(call('rcvAdd',T.admin,{userId:'U002'}).ok===false,'U002 đã có trong danh sách');

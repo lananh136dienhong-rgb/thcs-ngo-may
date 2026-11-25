@@ -16,7 +16,7 @@ const POS=['Hiệu trưởng','Phó hiệu trưởng','Tổ trưởng chuyên m�
 const ROLE={admin:'Toàn quyền: quản lý nhân sự, mọi nhiệm vụ, duyệt cuối, xóa văn bản',leader:'Tạo và giám sát nhiệm vụ do mình tạo, duyệt cấp 1, tải và phân loại văn bản, nhận đề xuất AI',staff:'Thực hiện nhiệm vụ được giao, tải văn bản lên chờ phân loại',secretary:'Văn thư: quyền của staff, cộng tiếp nhận hồ sơ công văn (Sổ công văn đến), thêm/sửa/xóa tệp thành phần'};
 const F0=()=>({q:'',st:'',cs:'',to:'',who:'',pri:'',by:''});
 const S={role:'s',page:'ov',tid:null,m:null,tab:'Tất cả',f:F0(),nf:{q:'',r:'',t:'',c:'',on:'',role:''},nid:null,pick:[],dp:[],rf:{a:'',b:'',who:'',to:'',cs:'',st:''},err:'',ef:[],ea:[],kf:{q:'',k:'',ag:''},edit:null,sug:null,sel:{}};
-const rk=()=>S.role=='a'?'a':'s',nl=r=>N.filter(n=>n.r==r&&(r=='a'||!n.id||!!find(n.id)));
+const rk=()=>S.role=='a'?'a':'s',nl=r=>N.filter(n=>n.r==r&&(r=='a'||!n.id||/^TB-/.test(n.id)||!!find(n.id)));
 // Vai trò: a = admin (Hiệu trưởng), l = leader, s = staff. mgr: được tạo nhiệm vụ, tải và phân loại văn bản, nhận đề xuất AI.
 const isA=()=>S.role=='a',isL=()=>S.role=='l',mgr=()=>isA()||isL(),myId=()=>PR[S.role]?.id;
 // owned: được duyệt/gia hạn/sửa/xóa nhiệm vụ (Hiệu trưởng: mọi nhiệm vụ; leader: nhiệm vụ do mình tạo)
@@ -36,7 +36,7 @@ const prog=L=>`<h2>Tiến độ theo tổ</h2><div style="height:8px"></div>${TO
 // Danh sách nhiệm vụ: tên (mã, trạng thái), người tạo, người thực hiện, cơ sở, mức ưu tiên, hạn
 const RG='grid-template-columns:minmax(220px,2.4fr) minmax(130px,1.1fr) minmax(150px,1.3fr) 110px 110px 100px 20px;min-width:960px';
 const rows=L=>`<div class="sc"><div class="tr h" style="${RG}"><span>NHIỆM VỤ</span><span>NGƯỜI TẠO</span><span>NGƯỜI THỰC HIỆN</span><span>CƠ SỞ</span><span>ƯU TIÊN</span><span>HẠN</span><span></span></div>${L.map(t=>`<div class="tr" style="${RG}" tabindex="0" data-a="open" data-id="${t.id}"><div><span class="id">${t.id}</span><div class="tt">${esc(t.title)}</div><div>${bds(t)}</div></div><div>${esc(t.by||'')}${t.byP?`<div class="sub">${esc(t.byP)}</div>`:''}</div><div>${t.as.map(a=>`<div style="display:flex;gap:6px;align-items:center;margin:2px 0"><span class="av" style="width:24px;height:24px;font-size:9px">${ini(a)}</span>${esc(a)}</div>`).join('')}</div><div>${esc(t.cs)}</div><div>${prb(t.pri)}</div><div class="${od(t)?'late':''}">${fd(t.due)}</div><span>›</span></div>`).join('')||'<p class="sub" style="padding:20px">Chưa có nhiệm vụ phù hợp bộ lọc. Hãy thử bỏ bớt điều kiện lọc.</p>'}</div>`;
-const nots=(r,k)=>nl(r).slice(0,k||99).map(n=>`<div class="nt ${n.n?'':'rd'}" data-a="${n.id?'open':''}" data-id="${n.id}" style="cursor:pointer"><div style="flex:1"><b>${esc(n.t)}</b><div class="sub">${n.id?n.id+' · ':''}${n.at}</div></div></div>`).join('')||'<p class="sub">Chưa có thông báo.</p>';
+const nots=(r,k)=>nl(r).slice(0,k||99).map(n=>`<div class="nt ${n.n?'':'rd'}" data-a="${n.id?(/^TB-/.test(n.id)?'go':'open'):''}" data-p="ov" data-id="${n.id}" style="cursor:pointer"><div style="flex:1"><b>${esc(n.t)}</b><div class="sub">${n.id?n.id+' · ':''}${n.at}</div></div></div>`).join('')||'<p class="sub">Chưa có thông báo.</p>';
 // Thứ tự: Tổng quan, Tạo nhiệm vụ, Đề xuất AI, Giám sát nhiệm vụ / Nhiệm vụ của tôi, Tải công văn, Danh sách công văn, Tải văn bản, Kho văn bản, Thống kê, Nhân sự, Cài đặt, Thông báo
 function nav(){const a=isA(),it=a?[['ov','Tổng quan'],['cr','Tạo nhiệm vụ'],['ai','Đề xuất nhiệm vụ từ AI'],['mo','Giám sát nhiệm vụ'],['tn','Tải công văn'],['so','Danh sách công văn'],['up','Tải văn bản'],['dc','Kho văn bản'],['rp','Thống kê'],['ns','Nhân sự'],['cfg','Cài đặt'],['nt','Thông báo']]
  :isL()?[['ov','Tổng quan'],['cr','Tạo nhiệm vụ'],['ai','Đề xuất nhiệm vụ từ AI'],['gm','Giám sát nhiệm vụ'],['mo','Nhiệm vụ của tôi'],...(rcvMe()?[['so','Danh sách công văn'],['hm','Công văn tôi phụ trách']]:[]),['up','Tải văn bản'],['dc','Kho văn bản'],['nt','Thông báo']]
@@ -68,7 +68,7 @@ function taskForm(o){return `<form class="card fm" id="cf" data-f="${o.f}" style
 <div class="row"><div><label>Mức ưu tiên</label><select name="pri"><option>Thấp</option><option selected>Trung bình</option><option>Cao</option></select></div><div><label>Thời hạn hoàn thành</label><input type="date" name="due" min="${TD}" value="${esc(o.due||'')}" required>${o.dueNote||''}</div></div>
 <label>Người được giao</label><input id="ps" type="search" placeholder="Tìm tên nhân sự trong danh mục…" autocomplete="off"><div id="chips"></div><div id="sg" class="sg"></div>
 <div class="err">${esc(S.err)}</div><button class="btn t" style="margin-top:14px">${o.btn}</button>${o.extra||''}</form>`}
-function aCr(){const nid=nextId();return `<h1>Giao nhiệm vụ</h1><p class="sub">Mã nhiệm vụ tạo tự động (dự kiến ${nid}). Nhiệm vụ xuất hiện ngay trên dashboard người được giao.</p>${taskForm({f:'create',btn:'Giao nhiệm vụ'})}`}
+function aCr(){return `<h1>Giao nhiệm vụ</h1>${taskForm({f:'create',btn:'Giao nhiệm vụ'})}`}
 // Giám sát tiến độ: Hiệu trưởng xem mọi nhiệm vụ; leader xem nhiệm vụ do mình tạo
 function monitor(L,h,sub){const f=S.f,R=flt(L,f),bys=[...new Set(L.map(t=>t.by).filter(Boolean))].sort();return `<div class="hd"><div><h1>${h}</h1><div class="sub">${sub}</div></div>${mgr()?'<button class="btn p" data-a="go" data-p="cr">+ Tạo nhiệm vụ</button>':''}</div>
 <div class="fl" data-f2><input data-k="q" placeholder="Tìm theo mã, tên, người tạo, người thực hiện" value="${esc(f.q)}" style="min-width:260px"><select data-k="st">${opt([...ST,'Cần duyệt','Quá hạn','Yêu cầu gia hạn'],f.st,'Mọi trạng thái')}</select><select data-k="pri">${opt(PRI,f.pri,'Mọi mức ưu tiên')}</select><select data-k="cs">${opt(CS,f.cs,'Mọi cơ sở')}</select><select data-k="to">${opt(TO,f.to,'Mọi tổ')}</select><select data-k="who">${opt(PPL.map(p=>p.n),f.who,'Mọi người thực hiện')}</select>${isA()?`<select data-k="by">${opt(bys,f.by,'Mọi người tạo')}</select>`:''}</div>
@@ -102,7 +102,7 @@ function khoList(adm){const L=kfl(D.filter(d=>d.ok)),gt=`110px minmax(180px,2fr)
  // Bấm tên tệp để tải; cột NGUỒN: mã hồ sơ công văn (bấm để mở hồ sơ) hoặc "Tải lẻ"
  const src=d=>d.hs&&d.hs!='NHAP'?(hsBy(d.hs)?`<button class="btn" data-a="hsopen" data-id="${esc(d.hs)}" style="padding:2px 8px;font-size:12px;color:var(--bt)">${esc(d.hs)}</button>`:`<span class="id" style="font-size:12px">${esc(d.hs)}</span>`)+`<div class="sub">${d.hr=='main'?'Văn bản chính':'Phụ lục'}</div>`:'<span class="sub">Tải lẻ</span>';
  return `<div class="tr h" style="grid-template-columns:${gt};min-width:960px"><span>MÃ VĂN BẢN</span><span>TÊN TỆP</span><span>NGÀY TẢI</span><span>LOẠI VĂN BẢN</span><span>CƠ QUAN BAN HÀNH</span><span>NGUỒN</span><span></span></div>`
- +(L.map(d=>`<div class="tr" style="grid-template-columns:${gt};min-width:960px;cursor:default;align-items:start"><b>${esc(d.id)}</b><span><span class="flink" data-a="dldoc" data-v="${esc(d.id)}" data-g="${esc(d.g||'')}" data-dk="d:${esc(d.id)}" title="Bấm để tải xuống">${esc(d.n)}</span>${d.no?`<div class="sub" style="margin-top:3px">Số ${esc(d.no)}</div>`:''}</span><span>${fd(d.d)}</span><span>${d.k?`<span class="bd b">${esc(d.k)}</span>`:'<span class="sub">—</span>'}</span><span>${d.ag?esc(AGN(d.ag)):'<span class="sub">—</span>'}</span><span>${src(d)}</span><span>${adm?`<button class="btn" data-a="ddel" data-id="${d.id}" style="color:#d23b3b;padding:6px 12px" aria-label="Xóa ${d.id}">Xóa</button>`:''}</span></div>`).join('')||'<p class="sub" style="padding:20px">Không có văn bản phù hợp. Hãy thử bỏ bớt điều kiện lọc.</p>')}
+ +(L.map(d=>`<div class="tr" style="grid-template-columns:${gt};min-width:960px;cursor:default;align-items:start"><b>${esc(d.id)}</b><span><span class="flink" data-a="dldoc" data-v="${esc(d.id)}" data-g="${esc(d.g||'')}" data-dk="d:${esc(d.id)}" title="Bấm để xem trong tab mới">${esc(d.n)}</span>${dlx('getdoc',d.id,d.g||'')}${d.no?`<div class="sub" style="margin-top:3px">Số ${esc(d.no)}</div>`:''}</span><span>${fd(d.d)}</span><span>${d.k?`<span class="bd b">${esc(d.k)}</span>`:'<span class="sub">—</span>'}</span><span>${d.ag?esc(AGN(d.ag)):'<span class="sub">—</span>'}</span><span>${src(d)}</span><span>${adm?`<button class="btn" data-a="ddel" data-id="${d.id}" style="color:#d23b3b;padding:6px 12px" aria-label="Xóa ${d.id}">Xóa</button>`:''}</span></div>`).join('')||'<p class="sub" style="padding:20px">Không có văn bản phù hợp. Hãy thử bỏ bớt điều kiện lọc.</p>')}
 const khoCount=()=>{const n=kfl(D.filter(d=>d.ok)).length,t=D.filter(d=>d.ok).length;return n==t?t+' văn bản':n+' / '+t+' văn bản'};
 function khoUpd(){const l=$('#kl'),c=$('#kc');if(l)l.innerHTML=khoList(isA());if(c)c.textContent=khoCount()}
 // mode: 'a' Hiệu trưởng (được xóa), 'l' leader (phân loại ở mục Tải văn bản, không xóa), 's' nhân viên (tải lên chờ phân loại)
@@ -116,7 +116,7 @@ const aDc=()=>kho('a'),lDc=()=>kho('l'),sDc=()=>kho('s');
 const docN=id=>D.find(d=>d.id==id)?.n||'';
 function aAi(){if(S.sug){const s=SUG.find(x=>x.id==S.sug);if(s)return sugForm(s);S.sug=null}
 const gt='minmax(200px,2fr) minmax(160px,1.3fr) 130px 210px';
-return `<h1>Đề xuất nhiệm vụ từ AI</h1><p class="sub">Các việc AI tìm thấy trong những văn bản đã được phân loại. Bạn xem lại, bổ sung người được giao và các thông tin còn trống rồi mới giao. Chưa duyệt thì chưa có nhiệm vụ nào được tạo.</p>
+return `<h1>Đề xuất nhiệm vụ từ AI</h1>
 <div class="card sc"><div class="tr h" style="grid-template-columns:${gt};min-width:760px"><span>ĐỀ XUẤT</span><span>VĂN BẢN NGUỒN</span><span>HẠN GỢI Ý</span><span></span></div>${SUG.map(s=>`<div class="tr" style="grid-template-columns:${gt};min-width:760px;cursor:default;align-items:start"><span><b>${esc(s.title)}</b><div class="sub">${esc(s.desc)}</div></span><span><b>${esc(s.doc)}</b><div class="sub">${esc(docN(s.doc))}</div></span><span>${s.due?fd(s.due):'<span class="sub">Chưa có hạn</span>'}</span><span style="display:flex;gap:6px"><button class="btn t" data-a="sugopen" data-id="${s.id}">Xem và giao việc</button><button class="btn" data-a="sugskip" data-id="${s.id}">Bỏ qua</button></span></div>`).join('')||'<p class="sub" style="padding:20px">Chưa có đề xuất nào. Đề xuất xuất hiện sau khi bạn xác nhận phân loại một văn bản có việc cần thực hiện.</p>'}</div>`}
 function sugForm(s){return `<div class="hd"><div><button class="btn" data-a="sugback">← Quay lại danh sách đề xuất</button><h1 style="margin-top:12px">Giao nhiệm vụ từ đề xuất của AI</h1></div></div>`+taskForm({f:'sug',title:s.title,desc:s.desc,due:s.due,btn:'Giao nhiệm vụ',
  top:`<div class="card" style="background:var(--hi);margin-bottom:12px"><b>✦ AI đã điền: tên nhiệm vụ, nội dung, thời hạn.</b> Các mục còn lại bạn tự bổ sung trước khi giao.<div class="sub" style="margin-top:6px">Văn bản nguồn: <b>${esc(s.doc)}</b> ${esc(docN(s.doc))}${s.src?`<br>Căn cứ trong văn bản: “${esc(s.src)}”`:''}</div></div>`,
@@ -172,11 +172,17 @@ const ovMini=(h,extra)=>`<div class="ovm"><div style="flex:1;min-width:0"><div c
 function fileChecks(){return D.filter(d=>d.hs&&d.hs!='NHAP'&&hsBy(d.hs)&&hsBy(d.hs).st!=PEND&&!aiBusy(d)).map(d=>{const v=fval(d),r=d.ai?.r,touched=r&&['num','date','ag','k','sum'].some(k=>String(r[k]||'')!=String(v[k]||''));
  const why=!d.ok?'chưa đưa vào kho':!v.k||!v.ag||v.ag=='09'?'thiếu cơ quan ban hành hoặc loại văn bản':!v.sum?'thiếu tóm tắt':r&&r.conf<75&&!touched?'AI chỉ chắc '+r.conf+'%':'';
  return why?ovIt('c',d.n+' · '+d.hs,why.charAt(0).toUpperCase()+why.slice(1),d.ok?'Nhập tay':'Kiểm tra',`data-a="ovhsed" data-id="${esc(d.id)}" data-hs="${esc(d.hs)}"`,d.ok):null}).filter(Boolean)}
-function ovPage(o){const it=ovSort(o.items),more=it.length>8;
+function ovPage(o){const it=ovSort(o.items);
 return `<div class="hd"><div><h1>${esc(o.hello)}</h1><div class="sub" style="font-size:14px">${o.sum}</div></div>${o.btn||''}</div>
+${annBoard()}
 <div class="g4">${o.stats.join('')}</div>
-<div class="ovg"><section class="card"><div class="ovh"><h2>Việc cần xử lý</h2><span class="sub">Xếp theo độ gấp</span></div>${it.slice(0,8).map(ovRow).join('')||'<p class="sub" style="padding:14px 0 0">Không có việc nào cần xử lý.</p>'}${more?`<div class="sub" style="padding-top:10px">Còn ${it.length-8} việc khác ở các trang chức năng.</div>`:''}</section>
-<section class="card"><div class="ovh"><h2>${esc(o.st)}</h2>${o.sa?`<button class="btn" ${o.sa} style="padding:4px 10px;font-size:12px;color:var(--bt)">Xem tất cả ›</button>`:''}</div><div class="sub" style="margin:2px 0 4px">${o.ss||''}</div>${o.side||'<p class="sub">Chưa có.</p>'}</section></div>`}
+<div class="ovg"><section class="card"><div class="ovh"><h2>Việc cần xử lý</h2><span class="sub">Xếp theo độ gấp</span></div>${it.length?`<div class="ovlist">${it.map(ovRow).join('')}</div>`:'<p class="sub" style="padding:14px 0 0">Không có việc nào cần xử lý.</p>'}</section>
+<section class="card"><div class="ovh"><h2>${esc(o.st)}</h2>${o.sa?`<button class="btn" ${o.sa} style="padding:4px 10px;font-size:12px;color:var(--bt)">Xem tất cả ›</button>`:''}</div><div class="sub" style="margin:2px 0 4px">${o.ss||''}</div>${o.side?`<div class="ovlist">${o.side}</div>`:'<p class="sub">Chưa có.</p>'}</section></div>`}
+// Mọi danh sách trên Tổng quan hiện tối đa 5 mục; nhiều hơn thì cuộn bên trong khung (chiều cao đo theo 5 mục đầu vì mỗi mục cao khác nhau).
+const OV_MAX=5;
+function fitLists(keep){document.querySelectorAll('.ovlist').forEach((l,i)=>{const c=l.children;l.style.maxHeight='';const lim=c.length>OV_MAX&&!l.classList.contains('full');l.classList.toggle('scr',lim);
+ if(lim){l.style.maxHeight=c[OV_MAX].offsetTop+'px';if(keep&&keep[i])l.scrollTop=keep[i]}})}
+addEventListener('resize',()=>{clearTimeout(fitLists.t);fitLists.t=setTimeout(()=>fitLists([...document.querySelectorAll('.ovlist')].map(x=>x.scrollTop)),150)});
 const hon=()=>{const g=PR.s?.g;return g=='Nữ'?'cô ':g=='Nam'?'thầy ':''};
 const sumLine=(n,parts)=>n?`Hôm nay có ${n} việc cần ${hon()||'bạn '}xử lý${parts.filter(Boolean).length?': '+parts.filter(Boolean).join(', '):''}.`:'Không có việc nào cần xử lý hôm nay.';
 function aOv(){const rev=T.filter(needRev),ex=T.filter(t=>t.ext),ov=T.filter(od),free=HS.filter(h=>!h.ld&&h.st=='Chờ xác nhận'),pend=D.filter(d=>!d.ok&&!d.hs).length;
@@ -184,19 +190,19 @@ function aOv(){const rev=T.filter(needRev),ex=T.filter(t=>t.ext),ov=T.filter(od)
  HS.filter(h=>h.st==PEND).forEach(h=>{const p=hsProg(h.id);if(!p.busy&&p.n)items.push(ovIt(dago(h.up)>=1?'a':'w',h.id+' · '+h.idest+' · Chờ tạo hồ sơ',(h.by?'Văn thư '+h.by+' đã lưu':'Đã lưu')+' · Hiệu trưởng cũng xác nhận được','Xác nhận',hsAt(h),dago(h.up)>=1))});
  if(pend)items.push(ovIt('w',pend+' văn bản chờ phân loại','Xem gợi ý của AI và xác nhận','Phân loại','data-a="go" data-p="up"',false));
  if(SUG.length)items.push(ovIt('w',SUG.length+' nhiệm vụ AI đề xuất','Xem lại và giao việc','Xem','data-a="go" data-p="ai"',false));
- const newest=HS.slice().sort((a,b)=>a.up<b.up?1:a.up>b.up?-1:a.id<b.id?1:-1).slice(0,5);
+ const newest=HS.slice().sort((a,b)=>a.up<b.up?1:a.up>b.up?-1:a.id<b.id?1:-1).slice(0,30);
  return ovPage({hello:'Chào '+hon()+PR.a.n,sum:sumLine(items.length,[rev.length&&rev.length+' kết quả chờ duyệt',ex.length&&ex.length+' đề nghị gia hạn',free.length&&free.length+' công văn chưa có người phụ trách']),
   stats:[ovStat(rev.length,'Kết quả chờ duyệt','Gồm kết quả quản lý đã duyệt cấp 1','a','data-a="f-Cần duyệt"'),ovStat(ex.length,'Yêu cầu gia hạn','Đang chờ quyết định','b','data-a="f-Yêu cầu gia hạn"'),ovStat(ov.length,'Nhiệm vụ quá hạn','Cần nhắc hoặc gia hạn','r','data-a="f-Quá hạn"'),ovStat(free.length,'Công văn chưa có người phụ trách','Chờ quản lý nhận','p','data-a="hsf-Chờ xác nhận"')],
   items,st:'Công văn mới đến',ss:newest.length+' hồ sơ gần nhất',sa:'data-a="go" data-p="so"',side:newest.map(h=>`<div class="ovlink" ${hsAt(h)} tabindex="0">${ovMini(h)}</div>`).join('')})}
 function sOv(){const me=myId(),my=mine().filter(t=>t.st!='Đã hoàn thành'),c=s=>my.filter(t=>t.st==s).length;
  if(isL()){const cr=created(),rev=cr.filter(needRev),mineHs=HS.filter(h=>h.ld==me),noTask=mineHs.filter(h=>!h.nv.length),free=rcvMe()?HS.filter(h=>!h.ld&&h.st=='Chờ xác nhận'):[];
   const items=[...myTaskItems(),...bossItems(cr),...noTask.map(h=>ovIt(dago(h.up)>=3?'a':'w',h.id+' · '+h.idest+' đã nhận, chưa giao việc',h.ty,'Giao việc',`data-a="ovasg" data-id="${esc(h.id)}"`))];
-  const lvs=[...new Set(mineHs.map(h=>h.lv).filter(Boolean))],pick=free.slice().sort((a,b)=>(lvs.includes(b.lv)-lvs.includes(a.lv))||(a.up<b.up?1:-1)).slice(0,5);
+  const lvs=[...new Set(mineHs.map(h=>h.lv).filter(Boolean))],pick=free.slice().sort((a,b)=>(lvs.includes(b.lv)-lvs.includes(a.lv))||(a.up<b.up?1:-1));
   const stats=[ovStat(my.filter(soon).length,'Việc của tôi sắp đến hạn','Trong 3 ngày tới','a','data-a="f-Sắp đến hạn"'),ovStat(rev.length,'Kết quả chờ tôi duyệt','Nhiệm vụ do bạn giao','b','data-a="f-Cần duyệt"')];
   if(rcvMe())stats.push(ovStat(noTask.length,'Công văn chưa giao việc','Bạn đang phụ trách','p','data-a="go" data-p="hm"'),ovStat(free.length,'Công văn mới chờ nhận','Chưa có người phụ trách','g','data-a="hsf-Chờ xác nhận"'));
   else stats.push(ovStat(my.filter(od).length,'Việc của tôi quá hạn','Cần nộp hoặc xin gia hạn','r','data-a="f-Quá hạn"'),ovStat(c('Yêu cầu bổ sung'),'Yêu cầu bổ sung','Cần chỉnh và nộp lại','p','data-a="f-Yêu cầu bổ sung"'));
   const side=rcvMe()?{st:'Công văn mới chưa có người nhận',ss:lvs.length?'Ưu tiên lĩnh vực bạn thường phụ trách: '+lvs.join(', '):'Chọn công văn thuộc lĩnh vực của bạn',sa:'data-a="hsf-Chờ xác nhận"',side:pick.map(h=>ovMini(h,`<span class="bd g">${esc(h.lv||'Chưa phân loại')}</span><button class="btn o" data-a="hstake" data-id="${esc(h.id)}" style="padding:5px 10px;font-size:12px">Nhận phụ trách</button>`)).join('')}
-   :{st:'Nhiệm vụ bạn giao',ss:cr.length+' nhiệm vụ do bạn tạo',sa:'data-a="go" data-p="gm"',side:cr.filter(t=>t.st!='Đã hoàn thành').sort((a,b)=>a.due<b.due?-1:1).slice(0,5).map(t=>`<div class="ovlink" ${tAt(t)} tabindex="0"><div class="ovm"><div style="flex:1;min-width:0"><div class="ovc">${esc(t.id)}</div><div class="clamp2" style="font-size:13px">${esc(t.title)}</div></div><div style="text-align:right">${bds(t)}<div class="sub">Hạn ${fd(t.due)}</div></div></div></div>`).join('')};
+   :{st:'Nhiệm vụ bạn giao',ss:cr.length+' nhiệm vụ do bạn tạo',sa:'data-a="go" data-p="gm"',side:cr.filter(t=>t.st!='Đã hoàn thành').sort((a,b)=>a.due<b.due?-1:1).map(t=>`<div class="ovlink" ${tAt(t)} tabindex="0"><div class="ovm"><div style="flex:1;min-width:0"><div class="ovc">${esc(t.id)}</div><div class="clamp2" style="font-size:13px">${esc(t.title)}</div></div><div style="text-align:right">${bds(t)}<div class="sub">Hạn ${fd(t.due)}</div></div></div></div>`).join('')};
   return ovPage({hello:'Chào '+hon()+PR.l.n,sum:sumLine(items.length,[rev.length&&rev.length+' kết quả chờ duyệt',noTask.length&&noTask.length+' công văn chưa giao việc',free.length&&free.length+' công văn mới chờ nhận']),stats,items,...side})}
  if(isSec()){const dr=hsDraft(),chk=fileChecks(),free=HS.filter(h=>!h.ld&&h.st=='Chờ xác nhận'),today=HS.filter(h=>h.up==TD),pd=HS.filter(h=>h.st==PEND),ready=pd.filter(h=>!hsProg(h.id).busy);
   const items=[...(dr.length?[ovIt('a','Đang tải dở'+(S.hn.idest?' '+S.hn.idest:'')+' ('+dr.length+' tệp)',dr.some(aiBusy)?'AI đang đọc tệp':'Chưa bấm “Lưu” hoặc “Xác nhận và tạo hồ sơ”','Tiếp tục','data-a="go" data-p="tn"')]:[]),
@@ -214,8 +220,8 @@ function sMo(){const f=S.f,L=flt(mine(),f);return `<div class="hd"><div><h1>${is
 function nt(){const r=rk();return `<h1>Thông báo</h1><p class="sub">${r=='a'?'Cập nhật trạng thái và tin nhắn từ nhân viên.':'Nhiệm vụ mới, phản hồi và kết quả phê duyệt.'}</p><div class="card">${nots(r)}</div>`}
 /* Tài liệu liên quan: tệp Hiệu trưởng tải lên, văn bản thêm từ kho và văn bản nguồn (AI tạo nhiệm vụ) – bấm tên để tải */
 const tdocs=t=>{const kd=[...(t.src&&!t.src.gone?[t.src]:[]),...t.docs.filter(d=>!t.src||d.id!=t.src.id)],ld=k=>DLP.has(k)?' ld':'';
-const it=[...t.files.map(f=>`<div><span class="flink${ld('f:'+t.fmap[f])}" data-a="dl" data-v="${esc(f)}" data-dk="f:${esc(t.fmap[f])}" title="Bấm để tải xuống">${esc(f)}</span></div>`),
-...kd.map(d=>`<div><span class="sub">${esc(d.id)}</span> <span class="flink${ld('d:'+d.id)}" data-a="dldoc" data-v="${esc(d.id)}" data-g="${esc(d.g||'')}" data-dk="d:${esc(d.id)}" title="Bấm để tải xuống">${esc(d.n)}</span></div>`),
+const it=[...t.files.map(f=>`<div><span class="flink${ld('f:'+t.fmap[f])}" data-a="dl" data-v="${esc(f)}" data-dk="f:${esc(t.fmap[f])}" title="Bấm để xem trong tab mới">${esc(f)}</span>${dlx('getf',f)}</div>`),
+...kd.map(d=>`<div><span class="sub">${esc(d.id)}</span> <span class="flink${ld('d:'+d.id)}" data-a="dldoc" data-v="${esc(d.id)}" data-g="${esc(d.g||'')}" data-dk="d:${esc(d.id)}" title="Bấm để xem trong tab mới">${esc(d.n)}</span>${dlx('getdoc',d.id,d.g||'')}</div>`),
 ...(t.src&&t.src.gone?[`<span class="sub">${esc(t.src.id)} (văn bản đã bị xóa khỏi kho)</span>`]:[])];
 return it.join('')||'<span class="sub">Không có</span>'};
 /* ---------- DETAIL ---------- */
@@ -243,7 +249,7 @@ if(!a&&mem){let m;if(!done){const cs=['Đang thực hiện','Yêu cầu bổ sun
  else m='<span class="sub">Nhiệm vụ đã hoàn thành, không còn thao tác.</span>';
  parts.push(own?'<div class="sub" style="margin-bottom:6px">Bạn cũng là người thực hiện:</div>'+m:m)}
 const act=parts.join('<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">')||'<span class="sub">Bạn chỉ có quyền xem nhiệm vụ này.</span>';
-const fl=a=>a.map(f=>`<span class="file" data-a="dl" data-v="${esc(f)}">📎 ${esc(f)}</span>`).join('')||'<span class="sub">Không có</span>';
+const fl=a=>a.map(f=>`<span class="file" data-a="dl" data-v="${esc(f)}" title="Bấm để xem trong tab mới">📎 ${esc(f)}</span>${dlx('getf',f)}`).join('')||'<span class="sub">Không có</span>';
 return `<div class="hd"><div><button class="btn" data-a="back">← Quay lại</button><h1 style="margin-top:12px">${esc(t.title)}</h1><div><span class="id">${t.id}</span> ${bds(t)}<span class="bd ${t.pri=='Cao'?'r':t.pri=='Thấp'?'g':'a'}">Ưu tiên ${t.pri.toLowerCase()}</span></div></div></div>
 <div class="dt"><div class="stk"><div class="card"><p style="margin-top:0">${esc(t.desc)}</p><div class="kv"><span>Người tạo</span><span>${esc(t.by||'')}${t.byP?` <span class="sub">· ${esc(t.byP)}</span>`:''}</span><span>Người thực hiện</span><span>${t.as.map(esc).join(', ')}</span><span>Đã tiếp nhận</span><span>${t.acc.map(esc).join(', ')||'Chưa có'}${pend&&t.acc.length?` (chưa: ${t.as.filter(x=>!t.acc.includes(x)).map(esc).join(', ')})`:''}</span><span>Cơ sở · Tổ</span><span>${t.cs} · ${t.to}</span>${t.hs?`<span>Hồ sơ công văn</span><span>${hsBy(t.hs)?`<button class="btn" data-a="hsopen" data-id="${esc(t.hs)}" style="padding:2px 8px;font-size:12px">${esc(t.hs)}</button> ${esc(hsBy(t.hs).idest)}`:esc(t.hs)}</span>`:''}<span>Ngày giao</span><span>${fd(t.made)}</span><span>Hạn hoàn thành</span><b class="${od(t)?'late':''}">${fd(t.due)}</b><span>Tài liệu liên quan</span><span>${tdocs(t)}</span></div></div>
 <div class="card"><h2>Hành động</h2><div style="margin-top:10px">${act}</div></div>
@@ -277,13 +283,13 @@ if(!pages[p])S.page='ov';   // vai trò vừa đổi: trang cũ không còn quy�
 if(S.tid&&!find(S.tid))S.tid=null;
 if(S.hs&&(!hsSee()||!hsBy(S.hs)))S.hs=null;
 if(S.tid)v=dtl();else if(S.hs)v=hsDtl();else v=pages[S.page]();
-const sc=$('#ms')?.scrollTop;
+const sc=$('#ms')?.scrollTop,osc=S._lp==S.page+'|'+(S.tid||'')+'|'+(S.hs||'')?[...document.querySelectorAll('.ovlist')].map(x=>x.scrollTop):null;S._lp=S.page+'|'+(S.tid||'')+'|'+(S.hs||'');
 $('#root').innerHTML=`<div class="app"><aside class="sb"><div class="logo"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/><path d="M22 9v6"/></svg></i>THCS NGÔ MÂY</div>${nav()}<button class="me" data-m="me"><span class="av">${ini(u.n)}</span><span style="flex:1"><b>${u.n}</b><small>${u.r}</small></span>›</button></aside>
 <div class="mn"><div class="top"><span style="flex:1"></span><span class="sub who">${esc(u.r)}</span><button class="btn" data-a="logout">Đăng xuất</button><button class="ibtn" data-a="go" data-p="nt" aria-label="Thông báo">🔔${nl(rk()).some(n=>n.n)?'<b></b>':''}</button></div><main>${v}</main></div></div>${S.m?modal():''}`;
-if(mgr()&&(S.page=='cr'||(S.page=='ai'&&S.sug)||(S.hs&&S.hsa))&&!S.tid)paintPick();paintDocs();paintEa();const m=$('#ms');if(m)m.scrollTop=sc??m.scrollHeight}
+if(mgr()&&(S.page=='cr'||(S.page=='ai'&&S.sug)||(S.hs&&S.hsa))&&!S.tid)paintPick();paintDocs();paintEa();const m=$('#ms');if(m)m.scrollTop=sc??m.scrollHeight;fitLists(osc)}
 function toast(x){const e=document.createElement('div');e.className='tst';e.textContent=x;document.body.append(e);setTimeout(()=>e.remove(),2200)}
 const go=(p,t)=>{if(S.page=='nt'&&p!='nt')markRead();S.page=p;S.tid=t||null;S.m=null;S.err='';S.edit=null;if(!t){S.hs=S.hsBack||null;S.hsBack=null;S.hsa=false;S.hed=null}if(p!='ai')S.sug=null;if(p!='cr'&&p!='ai')S.dp=[];scrollTo(0,0);draw();if(t)API.warm();if(!editing())refreshSoon()}
-const editing=()=>S.page=='cr'||(S.page=='ai'&&!!S.sug)||(!!S.hs&&S.hsa)||!!S.hed;
+const editing=()=>S.page=='cr'||(S.page=='ai'&&!!S.sug)||(!!S.hs&&S.hsa)||!!S.hed||!!S.annf||!!S.hrn;
 // Mỗi khi chuyển trang, lấy dữ liệu mới nhất ở nền rồi vẽ lại (trừ khi người dùng đang nhập liệu).
 let lastList=Date.now();
 // dirty(): người dùng đang nhập hoặc đã chọn tệp trong biểu mẫu thì không vẽ lại, tránh mất dữ liệu đang nhập.
@@ -320,7 +326,7 @@ saveFile('thong-ke-nhiem-vu-'+TD+'.pdf',mkpdf(J))}
 // loadSeq: nếu có nhiều lần tải chạy song song, chỉ lần gọi MỚI NHẤT được áp dụng (tránh dữ liệu cũ ghi đè dữ liệu mới).
 let loadSeq=0;
 function applyState(d){TD=d.today;ME=d.me.n;PR.a=PR.s=PR.l=d.me;S.role={admin:'a',staff:'s',secretary:'s',leader:'l'}[d.me.role];
- T=d.tasks;D=d.docs;N=d.notifs;PPL=d.people;NS=d.staff||[];TAGS=d.tags;SUG=d.sug||[];AGS=d.ags||[];TF=d.tf||{};AIOK=d.ai||0;BV=d.v||'';HS=d.hs||[];LVS=d.lvs||[];RCV=d.rcv||[];RCVME=d.me.rcv||0;CONFIG.MAX_FILE_MB=d.maxFileMB||CONFIG.MAX_FILE_MB;lastList=Date.now();setTimeout(kickAi,0)}
+ T=d.tasks;D=d.docs;N=d.notifs;PPL=d.people;NS=d.staff||[];TAGS=d.tags;SUG=d.sug||[];AGS=d.ags||[];TF=d.tf||{};AIOK=d.ai||0;BV=d.v||'';HS=d.hs||[];ANN=d.ann||[];LVS=d.lvs||[];RCV=d.rcv||[];RCVME=d.me.rcv||0;CONFIG.MAX_FILE_MB=d.maxFileMB||CONFIG.MAX_FILE_MB;lastList=Date.now();setTimeout(kickAi,0)}
 async function load(){const my=++loadSeq;const d=await API.call('bootstrap');if(my!==loadSeq)return;applyState(d)}
 function markRead(){N.forEach(n=>n.n=0);API.call('readNotifs').catch(()=>{})}
 const OK_EXT=/\.(pdf|docx|xlsx|pptx|png|jpe?g|mp4|csv|txt)$/i;
@@ -344,6 +350,15 @@ async function dlRun(k,name,fetcher){if(DLC.has(k)){const c=DLC.get(k);return sa
 // Tải THẲNG từ Google Drive (tệp đã được chia sẻ link): không đi qua Apps Script nên nhanh. Không có mã Drive thì tải theo cách cũ.
 function dlDrive(g,name){const a=document.createElement('a');a.href='https://drive.google.com/uc?export=download&id='+encodeURIComponent(g);a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();toast('Đang tải '+name+'…')}
 function dlDoc(id,g){const d=D.find(x=>x.id==id),n=d?.n||id;g=g||d?.g;if(g)return dlDrive(g,n);return dlRun('d:'+id,n,()=>API.call('downloadDoc',{docId:id}))}
+// Bấm tên văn bản: XEM trong tab mới bằng trình xem của Google Drive (PDF, Word, Excel, ảnh…). Nút ⬇ bên cạnh để tải xuống.
+// Tệp chưa có mã Drive thì lấy qua Apps Script rồi mở trong tab mới (trình duyệt tự hiển thị PDF, ảnh).
+const DRV=g=>'https://drive.google.com/file/d/'+encodeURIComponent(g)+'/view';
+function viewDrive(g,name){const a=document.createElement('a');a.href=DRV(g);a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()}
+async function viewBlob(name,fetcher){const w=window.open('','_blank');try{const f=await fetcher(),blob=b64blob(f.data,f.mime);if(w)w.location.href=URL.createObjectURL(blob);else saveFile(f.name||name,blob)}
+ catch(e){if(w)w.close();if(e.code=='AUTH')return logout(true);toast(e.message||'Không mở được tệp, vui lòng thử lại')}}
+function viewDoc(id,g){const d=D.find(x=>x.id==id),n=d?.n||id;g=g||d?.g;if(g)return viewDrive(g,n);return viewBlob(n,()=>API.call('downloadDoc',{docId:id}))}
+function viewTask(t,name){const fid=t?.fmap?.[name];if(!fid)return;if(t.fg?.[name])return viewDrive(t.fg[name],name);return viewBlob(name,()=>API.call('downloadTaskFile',{fileId:fid}))}
+const dlx=(a,v,g)=>`<button type="button" class="dlx" data-a="${a}" data-v="${esc(v)}"${g!=null?` data-g="${esc(g)}"`:''} title="Tải xuống" aria-label="Tải xuống">⬇</button>`;
 function dlTask(t,name){const fid=t?.fmap?.[name];if(!fid)return;if(t.fg?.[name])return dlDrive(t.fg[name],name);return dlRun('f:'+fid,name,()=>API.call('downloadTaskFile',{fileId:fid}))}
 
 // AI đọc văn bản ở nền: tải lên xong trả về ngay, rồi website gọi aiProcess cho từng văn bản đang xếp hàng (lần lượt, không chặn thao tác khác).
@@ -362,6 +377,7 @@ async function act(action,payload,okMsg,done){if(busy)return;busy=true;document.
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-m]');if(!b)return;const a=b.dataset.a,t=S.tid&&find(S.tid),v=b.dataset.v,id=t&&t.id;
 if(b.dataset.m){S.m=b.dataset.m;return draw()}
 if(a&&hsClick(a,b,e))return;
+if(a&&annClick(a,b))return;
 if(a=='x'){if(e.target!=b)return;S.m=null;return draw()}if(a=='close'){S.m=null;return draw()}
 if(a=='go'){S.hsBack=null;return go(b.dataset.p)}if(a=='open')return go(S.page=='nt'||S.page=='ov'?'mo':S.page,b.dataset.id);if(a=='back')return go(S.page);
 if(a=='go-mo'){S.f=F0();return go('mo')}
@@ -369,8 +385,8 @@ if(a?.startsWith('f-')){S.f={...F0(),st:a.slice(2)};return go(isL()&&a=='f-Cần
 if(a=='tab'){S.tab=v;return draw()}
 if(a=='logout')return logout();
 if(a=='pick'){S.pick.push(v);$('#ps').value='';return paintPick()}if(a=='unpick'){S.pick=S.pick.filter(x=>x!=v);return paintPick()}
-if(a=='dl')return dlTask(t,v);
-if(a=='dldoc')return dlDoc(v,b.dataset.g);if(a=='dpick'){S.dp.push(v);$('#ds').value='';return paintDocs()}if(a=='dunpick'){S.dp=S.dp.filter(x=>x!=v);return paintDocs()}
+if(a=='dl')return viewTask(t,v);if(a=='getf')return dlTask(t,v);
+if(a=='dldoc')return viewDoc(v,b.dataset.g);if(a=='getdoc')return dlDoc(v,b.dataset.g);if(a=='dpick'){S.dp.push(v);$('#ds').value='';return paintDocs()}if(a=='dunpick'){S.dp=S.dp.filter(x=>x!=v);return paintDocs()}
 if(a=='acc')return act('acceptTask',{id},'Đã tiếp nhận nhiệm vụ');
 if(a=='approve')return act('approveTask',{id},isA()?'Đã duyệt hoàn thành':'Đã duyệt, chờ Hiệu trưởng duyệt cuối');
 if(a=='more'){const c=$('#cm').value.trim();if(!c)return toast('Hãy nhập nhận xét trước khi yêu cầu bổ sung');return act('requestMore',{id,comment:c},'Đã gửi yêu cầu bổ sung')}
@@ -416,6 +432,7 @@ document.addEventListener('input',e=>{const el=e.target;if(hsInput(el))return;if
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='gs'){S.f={...F0(),q:e.target.value};go('mo')}if(e.key=='Escape'&&S.m){S.m=null;draw()}if(e.key=='Enter'&&['open','nsopen','hsopen'].includes(e.target.dataset.a))e.target.click()});
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.dataset.f,F=Object.fromEntries(new FormData(f)),t=S.tid&&find(S.tid),id=t&&t.id;
 let fl=[];try{fl=await readFiles(f.fl?.files||[])}catch(x){return toast(x.message)}
+if(annSubmit(k,F))return;
 if(hsSubmit(k,F,fl,f))return;
 if(k=='chat'){const x=(F.t||'').trim();if(!x)return;return act('sendMsg',{id,text:x})}
 if(k=='create'||k=='sug'){if(!S.pick.length)return toast('Hãy chọn ít nhất một người được giao.');const ids=S.pick.map(n=>PPL.find(p=>p.n==n)?.id).filter(Boolean);

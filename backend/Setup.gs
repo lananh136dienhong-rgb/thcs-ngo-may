@@ -180,8 +180,9 @@ function dailyCleanup() {
     Db.refresh('Notifications'); Db.refresh('AiSuggestions');
     const n = Db.removeWhere('Notifications', function (x) { return String(x.created_at).slice(0, 10) < cut; });
     const s = Db.removeWhere('AiSuggestions', function (x) { return x.status === 'skipped'; });
-    Logger.log('Đã xóa ' + n + ' thông báo cũ hơn ' + NOTIF_KEEP_DAYS + ' ngày và ' + s + ' đề xuất AI đã bỏ qua.');
-    return { notifications: n, suggestions: s };
+    const b = annPurge_();   // Bảng tin: thông báo đăng quá 30 ngày
+    Logger.log('Đã xóa ' + n + ' thông báo cũ hơn ' + NOTIF_KEEP_DAYS + ' ngày, ' + s + ' đề xuất AI đã bỏ qua và ' + b + ' thông báo Bảng tin hết hạn.');
+    return { notifications: n, suggestions: s, announcements: b };
   });
 }
 function installCleanupTrigger() {

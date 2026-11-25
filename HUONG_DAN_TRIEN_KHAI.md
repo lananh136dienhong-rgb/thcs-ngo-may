@@ -480,3 +480,19 @@ AI đọc tệp thành phần mất thời gian, văn thư phải chờ mới t�
 ### 17.6 Trạng thái “Chờ tạo hồ sơ”
 - Hồ sơ đã lưu hiện **Chờ AI đọc** khi AI còn đang đọc, rồi tự đổi thành **Chờ tạo hồ sơ** khi AI đã đọc xong mọi tệp (văn thư hoặc Hiệu trưởng bấm “Xác nhận và tạo hồ sơ”).
 - Chỉ đổi giao diện (`frontend/hoso.js`, `frontend/app.js`, `frontend/index.html` nạp `?v=17`); máy chủ vẫn lưu trạng thái `Chờ AI đọc` cho cả hai, không cần cập nhật Apps Script.
+
+## 18. Bản hs-4: Bảng tin, xem văn bản ở tab mới, đổi tên tệp
+
+### 18.1 Tính năng
+- **Bảng tin** (tệp mới `backend/BangTin.gs`, `frontend/bangtin.js`): văn thư bấm “+ Tạo thông báo” ở Tổng quan; thông báo gửi vào mục Thông báo của mọi người (trừ người đăng, ghi một lần cho tất cả) và hiện ở mục Bảng tin trên Tổng quan của mọi cấp. Tự xóa sau 30 ngày (ẩn ngay khi hết hạn; `dailyCleanup` và mỗi lần đăng mới xóa hẳn khỏi sheet `Announcements` cùng thông báo chuông đi kèm). Văn thư xóa được thông báo của mình, Hiệu trưởng xóa được mọi thông báo.
+- **Xem văn bản**: bấm tên văn bản (Kho văn bản, tài liệu trong nhiệm vụ, tệp trong hồ sơ, tệp đính kèm nhiệm vụ) mở trình xem Google Drive ở tab mới; nút ⬇ bên cạnh để tải xuống.
+- **Đổi tên tệp thành phần**: nút “✎ Đổi tên” trên mỗi thẻ tệp (ngay sau khi chọn tệp, cả khi AI đang đọc, và trong chi tiết hồ sơ). Giữ nguyên đuôi tệp; đổi cả tên trong Drive.
+- **Tổng quan**: mọi danh sách hiện tối đa 5 mục, nhiều hơn thì cuộn trong khung; Bảng tin có “Xem tất cả (n)” để mở hết.
+- Bỏ các dòng chú thích dưới tiêu đề trang Giao nhiệm vụ, Đề xuất nhiệm vụ từ AI, Tải công văn và Cài đặt.
+
+### 18.2 Triển khai
+1. Apps Script: dán lại `Code.gs`, `Db.gs`, `Api.gs`, `HoSo.gs`, `Setup.gs` và **thêm tệp mới `BangTin.gs`** (+ → Script → đặt tên `BangTin`).
+2. Chạy `upgrade()` một lần để tạo sheet `Announcements`.
+3. Triển khai → Quản lý các tùy chọn triển khai → bút chì → Phiên bản mới → Triển khai. Mở /exec, phải thấy phiên bản `hs-4`.
+4. Cloudflare Pages: tải lên `frontend/index.html`, `app.js`, `hoso.js`, `style.css` và **tệp mới `bangtin.js`** (index.html nạp `?v=20`).
+5. Nên bật `installCleanupTrigger()` (nếu chưa bật) để thông báo hết hạn được xóa hẳn hằng ngày.

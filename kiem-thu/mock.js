@@ -20,7 +20,7 @@ const Utilities = {
   base64DecodeWebSafe: s => [...Buffer.from(s, 'base64url')],
   getUuid: () => crypto.randomUUID(),
   computeHmacSha256Signature: (v, k) => [...crypto.createHmac('sha256', k).update(v).digest()],
-  newBlob: (b, mime, name) => ({ bytes: b, mime, name, getDataAsString: () => Buffer.from(b).toString('utf8'), getBytes: () => b, getContentType: () => mime, getName: () => name, setName(n) { this.name = n; return this; } })
+  newBlob: (b, mime, name) => ({ bytes: b, mime, name, getDataAsString: () => Buffer.from(b).toString('utf8'), getBytes: () => b, getContentType: () => mime, getName() { return this.name; }, setName(n) { this.name = n; return this; } })
 };
 
 // ---- Google Sheets giả lập (đếm số lần đọc trong stats.reads) ----
@@ -131,7 +131,7 @@ class FakeDate extends RealDate {
 }
 const ctx = { console, CacheService, PropertiesService, Utilities, SpreadsheetApp, DriveApp, LockService, ContentService, UrlFetchApp, ScriptApp, Logger, Date: FakeDate, Buffer, Error, JSON, Math, String, Number, Array, Object, parseInt, isNaN, encodeURIComponent };
 vm.createContext(ctx);
-for (const f of ['Code.gs', 'Auth.gs', 'Db.gs', 'Api.gs', 'Docs.gs', 'Ai.gs', 'HoSo.gs', 'Setup.gs']) {
+for (const f of ['Code.gs', 'Auth.gs', 'Db.gs', 'Api.gs', 'Docs.gs', 'Ai.gs', 'HoSo.gs', 'BangTin.gs', 'Setup.gs']) {
   // const/class ở cấp cao nhất không lộ ra ngoài vm, đổi sang var để mã khác dùng được
   vm.runInContext(fs.readFileSync(DIR + f, 'utf8').replace(/^const (\w+) =/mg, 'var $1 =').replace(/^class (\w+)/mg, 'var $1 = class $1'), ctx, { filename: f });
 }
