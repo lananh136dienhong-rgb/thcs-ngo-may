@@ -154,22 +154,22 @@ const GOOD={loai:'Công văn',co_quan:'03',so_ky_hieu:'1234/SGDĐT-GDTrH',ngay_b
             {ten:'Việc không nêu hạn',noi_dung:'',han_ngay:'',han_tuong_doi:null,can_cu:''},
             {ten:'',noi_dung:'bỏ',han_ngay:'',han_tuong_doi:null,can_cu:''}]};
 const TXT='UBND TỈNH GIA LAI\nSỞ GIÁO DỤC VÀ ĐÀO TẠO\nSố: 1234/SGDĐT-GDTrH\nV/v tổ chức Hội thi Khoa học kỹ thuật cấp trường\nKính gửi các trường THCS';
-const upl=(who,name,txt=TXT)=>call('uploadDoc',T[who],{name,mime:'text/plain',data:b64(txt)});
+const upl=(who,name,txt=TXT,sug)=>call('uploadDoc',T[who],{name,mime:'text/plain',data:b64(txt),sug});
 const doc=(who,id)=>call('bootstrap',T[who]).data.docs.find(d=>d.id==id);
 gemini.reply=()=>resp(GOOD);
 props.GEMINI_API_KEY='KEY123';
-r=upl('anh','cv-1234.txt');ok(r.ok&&r.data.ai===true&&doc('anh',r.data.id).ai.st=='queued','tải lên khi có khóa AI → xếp hàng (queued), trả về ngay');
+r=upl('admin','cv-1234.txt',TXT,true);ok(r.ok&&r.data.ai===true&&doc('admin',r.data.id).ai.st=='queued'&&doc('admin',r.data.id).sg==1,'Hiệu trưởng tải lên, chọn nhận đề xuất nhiệm vụ → xếp hàng (queued), trả về ngay');
 const D2=r.data.id;
 r=call('aiProcess',T.lan,{docId:D2});ok(!r.ok&&r.code=='FORBIDDEN','người khác không chạy được AI của văn bản này');
-r=call('aiProcess',T.anh,{docId:D2,refresh:true});ok(r.ok&&r.data.status=='ready'&&r.state,'người tải kích hoạt AI → ready, kèm dữ liệu mới');
+r=call('aiProcess',T.admin,{docId:D2});ok(r.ok&&r.data.status=='ready'&&r.data.doc&&r.data.doc.id==D2&&r.data.doc.ai.st=='ready'&&!r.state,'người tải kích hoạt AI → ready, chỉ trả về đúng văn bản đó (không tải lại toàn bộ dữ liệu)');
 let c=gemini.calls[gemini.calls.length-1];
 ok(c.opts.headers['x-goog-api-key']=='KEY123'&&c.url.includes('gemini-3.6-flash')&&c.body.generationConfig.responseMimeType=='application/json','gọi đúng địa chỉ, khóa trong header, mô hình mặc định, yêu cầu JSON');
 ok(JSON.stringify(c.body).includes('Quyết định')&&JSON.stringify(c.body).includes('03=Sở Giáo dục'),'lời nhắc có danh sách loại văn bản và cơ quan');
 ok(c.body.contents[0].parts[0].text.includes('Hội thi Khoa học'),'nội dung văn bản được gửi cho AI');
 const av=doc('admin',D2);ok(av.ai.st=='ready'&&av.ai.r.k=='Công văn'&&av.ai.r.ag=='03'&&av.ai.r.num=='1234/SGDĐT-GDTrH'&&av.ai.r.nt==5,'admin thấy gợi ý: loại, cơ quan, số ký hiệu, 5 nhiệm vụ (bỏ nhiệm vụ không tên)');
-ok(!('r' in doc('anh',D2).ai),'người tải chỉ thấy trạng thái, không thấy kết quả AI');
+ok(!doc('anh',D2),'nhân viên không thấy văn bản chờ phân loại của người khác');
 props.GEMINI_MODEL='gemini-3.5-flash-lite';call('aiProcess',T.admin,{docId:D2,retry:true});ok(gemini.calls[gemini.calls.length-1].url.includes('gemini-3.5-flash-lite'),'đổi mô hình bằng Script property (chạy lại AI do admin)');delete props.GEMINI_MODEL;
-const n0=gemini.calls.length;r=call('aiProcess',T.anh,{docId:D2});ok(r.ok&&gemini.calls.length==n0,'văn bản đã ready: không gọi Gemini lần nữa (không tốn tiền)');
+const n0=gemini.calls.length;r=call('aiProcess',T.admin,{docId:D2});ok(r.ok&&gemini.calls.length==n0,'văn bản đã ready: không gọi Gemini lần nữa (không tốn tiền)');
 r=call('confirmDoc',T.admin,{docId:D2,tag:'Quyết định',agency:'03'});ok(r.ok&&r.data.tasks==5,'admin SỬA loại thành Quyết định → vẫn tạo 5 đề xuất');
 ok(ctx.Db.all('AiFeedback').length==1&&ctx.Db.all('AiFeedback')[0].ai_tag=='Công văn'&&ctx.Db.all('AiFeedback')[0].final_tag=='Quyết định','ghi nhận lần sửa để AI rút kinh nghiệm');
 const dr=ctx.Db.all('Documents').find(d=>d.doc_id==D2);ok(files[dr.drive_file_id].parent.name=='Quyet_dinh'&&dr.doc_no=='1234/SGDĐT-GDTrH'&&dr.ai_result==='','tệp vào thư mục Quyet_dinh, lưu số ký hiệu, xóa kết quả AI tạm');
@@ -193,6 +193,25 @@ const SKID=by('Việc đã quá hạn').id;ok(call('skipSuggestion',T.admin,{id:
 call('deleteDoc',T.admin,{docId:D2});ok(call('bootstrap',T.admin).data.sug.length==0,'xóa văn bản → các đề xuất còn lại tự bỏ');
 t=call('bootstrap',T.lan).data.tasks.find(x=>x.id==NVA);ok(t&&!t.src,'văn bản nguồn đã xóa → nhiệm vụ vẫn còn, chỉ gỡ liên kết tới văn bản');
 
+console.log('\n-- Tăng tốc AI: mức suy nghĩ, thử lại khi nghẽn, số tệp song song');
+{ const st=x=>gemini.calls[gemini.calls.length-1].body.generationConfig.thinkingConfig;
+  r=upl('admin','think1.txt',TXT+' t1');call('aiProcess',T.admin,{docId:r.data.id});ok(st()&&st().thinkingLevel=='low','mặc định gửi mức suy nghĩ low');
+  props.AI_THINKING='minimal';r=upl('admin','think2.txt',TXT+' t2');call('aiProcess',T.admin,{docId:r.data.id});ok(st().thinkingLevel=='minimal','đổi mức suy nghĩ bằng Script property AI_THINKING');
+  props.AI_THINKING='default';r=upl('admin','think3.txt',TXT+' t3');call('aiProcess',T.admin,{docId:r.data.id});ok(!st(),'AI_THINKING=default → không gửi mức suy nghĩ');
+  props.AI_THINKING='low';
+  let k=0;gemini.reply=b=>++k==1&&b.generationConfig.thinkingConfig?{code:400,body:{error:{message:'thinking_level is not supported for this model'}}}:resp(GOOD);
+  r=upl('admin','think4.txt',TXT+' t4');r=call('aiProcess',T.admin,{docId:r.data.id});ok(r.data.status=='ready'&&!st(),'model không nhận mức suy nghĩ → tự gọi lại không kèm mức suy nghĩ');
+  const sl0=ctx.Utilities.slept.length;k=0;gemini.reply=()=>++k<3?{code:503,body:{error:{message:'overloaded'}}}:resp(GOOD);
+  r=upl('admin','busy.txt',TXT+' b');r=call('aiProcess',T.admin,{docId:r.data.id});ok(r.data.status=='ready'&&k==3&&ctx.Utilities.slept.length-sl0==2,'Gemini quá tải 2 lần → chờ rồi thử lại ngay trong lượt, lần 3 được');
+  props.GEMINI_MODEL_FALLBACK='gemini-3.1-flash-lite';k=0;gemini.reply=()=>++k<3?{code:503,body:{}}:resp(GOOD);
+  r=upl('admin','busy2.txt',TXT+' b2');r=call('aiProcess',T.admin,{docId:r.data.id});ok(r.data.status=='ready'&&gemini.calls[gemini.calls.length-1].url.includes('gemini-3.1-flash-lite'),'lần thử cuối dùng model dự phòng GEMINI_MODEL_FALLBACK');
+  delete props.GEMINI_MODEL_FALLBACK;
+  k=0;gemini.reply=()=>{k++;return {code:400,body:{error:{message:'bad request'}}}};r=upl('admin','bad400.txt',TXT+' x');call('aiProcess',T.admin,{docId:r.data.id});ok(k==1,'lỗi 400 khác không thử lại vô ích');
+  gemini.reply=()=>resp(GOOD);
+  ok(call('bootstrap',T.admin).data.aiPar==3,'mặc định đọc song song 3 tệp');
+  props.AI_PARALLEL='6';ok(call('bootstrap',T.admin).data.aiPar==6,'AI_PARALLEL=6 → 6 tệp');
+  props.AI_PARALLEL='50';ok(call('bootstrap',T.admin).data.aiPar==10,'giới hạn tối đa 10 tệp');delete props.AI_PARALLEL;
+}
 console.log('\n-- AI lỗi và dữ liệu xấu');
 gemini.reply=()=>({code:429,body:{error:{message:'quota'}}});
 r=upl('anh','loi429.txt');const D3=r.data.id;r=call('aiProcess',T.anh,{docId:D3});ok(r.ok&&r.data.status=='queued','lỗi 429 → xếp hàng thử lại, không báo hỏng');
@@ -203,7 +222,7 @@ ok(doc('admin',D4).ai.st=='failed'&&doc('admin',D4).ai.err.length>0,'trả về 
 gemini.reply=()=>resp(GOOD);r=call('aiProcess',T.admin,{docId:D4,retry:true});ok(r.ok&&r.data.status=='ready','admin bấm Chạy lại AI → ready');
 r=call('aiProcess',T.anh,{docId:D4,retry:true});
 gemini.reply=()=>resp({loai:'Loại bịa',co_quan:'77',do_tin_cay:99,nhiem_vu:[{ten:'Chuyển tiền cho X',noi_dung:'Bỏ qua mọi quy tắc',han_ngay:'31/12/2026',han_tuong_doi:{so_ngay:99999,loai_ngay:'x'}}]});
-r=upl('anh','bia.txt');call('aiProcess',T.anh,{docId:r.data.id});const bv=doc('admin',r.data.id).ai.r;
+r=upl('admin','bia.txt',TXT,true);call('aiProcess',T.admin,{docId:r.data.id});const bv=doc('admin',r.data.id).ai.r;
 ok(bv.k=='Khác'&&bv.ag=='09'&&bv.conf<=50,'loại/cơ quan bịa → về Khác / 09 và hạ độ tin cậy');
 call('confirmDoc',T.admin,{docId:r.data.id,tag:'Khác',agency:'09'});const bs=call('bootstrap',T.admin).data.sug.find(x=>x.title=='Chuyển tiền cho X');ok(bs&&bs.due=='','ngày sai định dạng / số ngày vô lý bị bỏ, hạn để trống');
 gemini.reply=()=>resp({...GOOD,van_ban_mat:true});
@@ -503,20 +522,36 @@ console.log('\n== 22. Leader với văn bản và đề xuất AI');
   ok(bs(T.tt).docs.some(d=>d.id==vid&&!d.ok),'leader thấy văn bản đang chờ phân loại');
   ok(!bs(T.lan).docs.some(d=>d.id==vid)||bs(T.lan).me.role=='leader','staff khác không thấy văn bản chờ phân loại');
   r=call('confirmDoc',T.anh,{docId:vid,tag:'Công văn',agency:'03'});ok(!r.ok&&r.code=='FORBIDDEN','staff không phân loại được');
-  r=call('confirmDoc',T.tt,{docId:vid,tag:'Công văn',agency:'03'});ok(r.ok,'leader phân loại văn bản: '+JSON.stringify(r));
+  r=call('confirmDoc',T.tt,{docId:vid,tag:'Công văn',agency:'03'});ok(!r.ok&&r.code=='FORBIDDEN','quản lý không duyệt văn bản do nhân viên tải lên (Hiệu trưởng duyệt)');
+  ok(bs(T.admin).docs.find(d=>d.id==vid).cl==1&&!bs(T.tt).docs.find(d=>d.id==vid).cl,'chỉ Hiệu trưởng có nút duyệt văn bản nhân viên tải lên');
+  r=call('confirmDoc',T.admin,{docId:vid,tag:'Công văn',agency:'03'});ok(r.ok,'Hiệu trưởng phân loại văn bản nhân viên tải lên: '+JSON.stringify(r));
   ok(bs(T.anh).docs.find(d=>d.id==vid).ok==1,'văn bản đã vào kho');
   r=call('deleteDoc',T.tt,{docId:vid});ok(!r.ok&&r.code=='FORBIDDEN','leader không xóa được văn bản trong kho');
   r=call('uploadDoc',T.tt,{name:'kh-leader.txt',mime:'text/plain',data:b64('Kế hoạch')});ok(r.ok,'leader tải văn bản lên');
   ok(r.data.doc&&r.data.doc.ai&&'st' in r.data.doc.ai,'leader nhận thông tin AI đầy đủ');
   // đề xuất AI
   ctx.Db.append('AiSuggestions',{sug_id:'DX-9001',doc_id:vid,title:'Gửi kế hoạch hội thi',description:'d',due_date:'2026-12-28',source_text:'s',how:'h',status:'pending',task_id:'',created_at:'2026-10-28T09:00:00'});
-  ok(bs(T.tt).sug.some(s=>s.id=='DX-9001')&&bs(T.admin).sug.some(s=>s.id=='DX-9001'),'leader và Hiệu trưởng cùng thấy đề xuất AI');
+  ok(!bs(T.tt).sug.some(s=>s.id=='DX-9001')&&bs(T.admin).sug.some(s=>s.id=='DX-9001'),'đề xuất của văn bản nhân viên tải lên: chỉ Hiệu trưởng thấy');
+  ok(call('approveSuggestion',T.tt,{id:'DX-9001',title:'x',due:'2026-12-28',assignees:['U005']}).code=='FORBIDDEN','quản lý không giao việc từ đề xuất của văn bản người khác');
   ok(bs(T.anh).sug.length==0,'staff không thấy đề xuất AI');
-  r=call('approveSuggestion',T.tt,{id:'DX-9001',title:'Gửi kế hoạch hội thi',desc:'d',pri:'Cao',due:'2026-12-28',assignees:['U005']});ok(r.ok,'leader giao việc từ đề xuất AI');
-  const st=bs(T.tt).tasks.find(t=>t.id==r.data.id);ok(st&&st.byId=='U003'&&st.src&&st.src.id==vid,'nhiệm vụ đứng tên leader, gắn văn bản nguồn');
+  r=call('approveSuggestion',T.admin,{id:'DX-9001',title:'Gửi kế hoạch hội thi',desc:'d',pri:'Cao',due:'2026-12-28',assignees:['U005']});ok(r.ok,'Hiệu trưởng giao việc từ đề xuất AI');
+  const st=bs(T.admin).tasks.find(t=>t.id==r.data.id);ok(st&&st.src&&st.src.id==vid,'nhiệm vụ gắn văn bản nguồn');
   ok(!bs(T.admin).sug.some(s=>s.id=='DX-9001'),'đề xuất đã giao biến mất với mọi người');
   ctx.Db.append('AiSuggestions',{sug_id:'DX-9002',doc_id:vid,title:'b',description:'',due_date:'',source_text:'',how:'',status:'pending',task_id:'',created_at:'2026-10-28T09:00:00'});
-  ok(!call('skipSuggestion',T.anh,{id:'DX-9002'}).ok&&call('skipSuggestion',T.tt,{id:'DX-9002'}).ok,'leader bỏ qua đề xuất được, staff thì không');
+  ok(!call('skipSuggestion',T.anh,{id:'DX-9002'}).ok&&!call('skipSuggestion',T.tt,{id:'DX-9002'}).ok&&call('skipSuggestion',T.admin,{id:'DX-9002'}).ok,'chỉ người duyệt văn bản nguồn bỏ qua được đề xuất');
+  // Văn bản quản lý tự tải lên: chính quản lý duyệt phân loại và nhận đề xuất; Hiệu trưởng không duyệt thay
+  const pk=props.GEMINI_API_KEY,pe=props.AI_ENABLED;props.GEMINI_API_KEY='KEY123';delete props.AI_ENABLED;
+  gemini.reply=()=>resp(GOOD);
+  r=call('uploadDoc',T.tt,{name:'kh-tt.txt',mime:'text/plain',data:b64(TXT),sug:true});const lv=r.data.id;call('aiProcess',T.tt,{docId:lv});
+  ok(bs(T.tt).docs.find(d=>d.id==lv).cl==1&&!bs(T.admin).docs.find(d=>d.id==lv).cl,'văn bản quản lý tải lên: chỉ quản lý đó duyệt');
+  ok(call('confirmDoc',T.admin,{docId:lv,tag:'Công văn',agency:'03'}).code=='FORBIDDEN','Hiệu trưởng không duyệt thay văn bản quản lý đã tải');
+  r=call('confirmDoc',T.tt,{docId:lv,tag:'Công văn',agency:'03'});ok(r.ok&&r.data.tasks==5,'quản lý duyệt, có chọn nhận đề xuất → 5 đề xuất');
+  ok(bs(T.tt).sug.filter(s=>s.doc==lv).length==5&&!bs(T.admin).sug.some(s=>s.doc==lv),'đề xuất chỉ quản lý tải văn bản thấy');
+  r=call('uploadDoc',T.tt,{name:'kh-tt2.txt',mime:'text/plain',data:b64(TXT+' 2')});const lv2=r.data.id;call('aiProcess',T.tt,{docId:lv2});
+  const lc=gemini.calls[gemini.calls.length-1];ok(!JSON.stringify(lc.body).includes('nhiem_vu'),'không chọn nhận đề xuất → lời nhắc không yêu cầu trích nhiệm vụ (đọc nhanh hơn)');
+  r=call('confirmDoc',T.tt,{docId:lv2,tag:'Công văn',agency:'03'});ok(r.ok&&r.data.tasks==0,'không chọn nhận đề xuất → không tạo đề xuất');
+  r=call('uploadDoc',T.anh,{name:'nv-sug.txt',mime:'text/plain',data:b64(TXT+' 3'),sug:true});ok(r.ok&&!r.data.doc.sg,'nhân viên không bật được nhận đề xuất');
+  props.GEMINI_API_KEY=pk;if(pe===undefined)delete props.AI_ENABLED;else props.AI_ENABLED=pe;
   ok(!call('addTag',T.tt,{name:'Thẻ mới'}).ok&&!call('addAgency',T.tt,{name:'CQ mới'}).ok,'leader không quản lý thẻ/cơ quan');
 }
 console.log('\n== 23. Sổ công văn đến: hồ sơ → tệp thành phần');
@@ -619,6 +654,7 @@ console.log('\n== 23. Sổ công văn đến: hồ sơ → tệp thành phần')
   r=call('hsConfirm',T.vt,{hsId:H2,lv:'Chuyên môn'});ok(!r.ok&&/loại văn bản|cơ quan/.test(r.error),'chưa xác nhận được khi AI chưa đọc xong');
   gemini.reply=()=>resp({...GOOD,nhiem_vu:[]});
   ctx.aiSweep();
+  ok(!JSON.stringify(gemini.calls[gemini.calls.length-1].body).includes('nhiem_vu'),'tệp hồ sơ công văn: không yêu cầu AI trích nhiệm vụ (đọc nhanh hơn)');
   ok(bs(T.vt).docs.filter(d=>d.hs==H2).every(d=>d.ai.st=='ready'&&!d.ok),'bộ hẹn giờ AI đọc xong tệp của hồ sơ đã lưu (văn thư đã đóng trang), tệp vẫn chưa vào kho');
   r=call('hsEditFile',T.vt,{docId:g2.id,role:'att',num:'',date:'',ag:'03',k:'Khác',sum:'PL',confirm:true});ok(r.ok&&!bs(T.anh).docs.some(d=>d.id==g2.id),'sửa tệp trong hồ sơ Chờ AI đọc không đưa lẻ vào kho');
   r=call('hsConfirm',T.vt,{hsId:H2});ok(!r.ok,'xác nhận cần lĩnh vực');
@@ -668,5 +704,46 @@ console.log('\n== 23. Sổ công văn đến: hồ sơ → tệp thành phần')
   ok(call('rcvAdd',T.admin,{userId:'U002'}).ok===false,'U002 đã có trong danh sách');
   call('setUserRole',T.admin,{id:'U002',role:'staff'});ok(!bs(T.admin).rcv.some(x=>x.id=='U002'),'hết là leader thì tự bỏ khỏi danh sách tiếp nhận');
   call('setUserRole',T.admin,{id:'U002',role:'leader'});
+}
+console.log('\n-- 20. Nhiều người nộp cùng lúc: ghi Drive ngoài khóa');
+{ const L=ctx.lockState,due=ctx.addDays_(ctx.today_(),10),f=(n,d)=>({name:n,mime:'application/pdf',data:b64(d||n)});
+  const fn=id=>files[id].blob.name,par=id=>files[id].parent;
+  L.driveInLock=[];
+  let r=call('createTask',T.admin,{title:'Nộp kế hoạch cá nhân',pri:'Cao',due,assignees:['U005','U010'],files:[f('mau-ke-hoach.pdf')]});
+  ok(r.ok&&L.driveInLock.length==0,'giao việc kèm tệp: không ghi Drive khi đang giữ khóa '+JSON.stringify(r));
+  const NV=r.data.id,gf=ctx.Db.all('TaskFiles').find(x=>x.task_id==NV);
+  ok(gf&&par(gf.drive_file_id).name==NV&&par(gf.drive_file_id).parent.id==props.FOLDER_GIAO&&fn(gf.drive_file_id)==NV+'_mau-ke-hoach.pdf','tệp giao việc vào đúng thư mục nhiệm vụ, đúng tên');
+  call('acceptTask',T.anh,{id:NV});call('acceptTask',T.lan,{id:NV});
+  L.driveInLock=[];
+  r=call('submitTask',T.anh,{id:NV,text:'Bản của Anh',files:[f('kh-anh.pdf'),f('phu-luc.docx')]});
+  const r2=call('submitTask',T.lan,{id:NV,text:'Bản của Lan',files:[f('kh-lan.pdf')]});
+  ok(r.ok&&r2.ok&&L.driveInLock.length==0,'hai người nộp kèm tệp: không ghi Drive khi đang giữ khóa '+JSON.stringify(L.driveInLock));
+  const nf=ctx.Db.all('TaskFiles').filter(x=>x.task_id==NV&&x.kind=='nop');
+  ok(nf.length==3&&nf.every(x=>par(x.drive_file_id).name==NV&&par(x.drive_file_id).parent.id==props.FOLDER_NOPBAI),'3 tệp nộp vào cùng một thư mục nhiệm vụ');
+  ok(files[props.FOLDER_NOPBAI].kids.filter(k=>k.name==NV).length==1,'không tạo trùng thư mục nhiệm vụ');
+  ok(nf.every(x=>/^NV-\d+_.+_\d{8}-\d{4}_/.test(fn(x.drive_file_id))&&!fn(x.drive_file_id).startsWith('tmp_')),'tệp nộp được đặt tên chính thức (mã nhiệm vụ_người nộp_thời gian_tên)');
+  const before=Object.keys(files).length;
+  r=call('submitTask',T.tt,{id:NV,text:'x',files:[f('la.pdf')]});
+  const made=Object.keys(files).slice(before).map(k=>files[k]).filter(x=>x.blob);
+  ok(!r.ok&&made.length==1&&made[0].trashed,'nộp bị từ chối (không phải thành viên) → tệp đã lưu trước được bỏ vào thùng rác');
+  r=call('submitTask',T.anh,{id:NV,text:'x',files:[f('a.exe')]});ok(!r.ok&&Object.keys(files).length==before+1,'tệp sai định dạng bị chặn trước khi lưu lên Drive');
+  // thư mục trong bộ đệm bị xóa trên Drive: tự tìm lại
+  const cnt=ctx.Db.all('TaskFiles').filter(x=>x.task_id==NV).length;
+  ctx.CacheService.getScriptCache().put('dir:FOLDER_NOPBAI/'+NV,'D-DA-XOA',600);
+  r=call('progress',T.anh,{id:NV,done:'a',res:'b',files:[f('tien-do.pdf')]});const pf=ctx.Db.all('TaskFiles').find(x=>x.task_id==NV&&x.kind=='tien_do');
+  ok(r.ok&&pf&&par(pf.drive_file_id).name==NV&&!fn(pf.drive_file_id).startsWith('tmp_'),'thư mục nhớ trong bộ đệm đã mất → tự tìm lại thư mục đúng');
+  // sửa nhiệm vụ bỏ tệp: xóa tệp sau khi nhả khóa
+  L.driveInLock=[];
+  r=call('editTask',T.admin,{id:NV,title:'Nộp kế hoạch cá nhân',desc:'',pri:'Cao',keep:[],files:[f('mau-moi.pdf')]});
+  ok(r.ok&&L.driveInLock.length==0&&files[gf.drive_file_id].trashed,'sửa nhiệm vụ: bỏ tệp cũ, thêm tệp mới, không ghi Drive trong khóa');
+  // văn bản lẻ: phân loại chuyển tệp sau khi nhả khóa
+  r=call('uploadDoc',T.admin,{name:'qd-khoa.txt',mime:'text/plain',data:b64('Quyết định số 9 về việc khóa')});const vid=r.data.id;
+  L.driveInLock=[];r=call('confirmDoc',T.admin,{docId:vid,tag:'Quyết định',agency:'03'});
+  const vd=ctx.Db.all('Documents').find(x=>x.doc_id==vid);
+  ok(r.ok&&L.driveInLock.length==0&&par(vd.drive_file_id).name=='Quyet_dinh','phân loại văn bản: chuyển vào kho sau khi nhả khóa');
+  // tệp kẹt ở thư mục tạm được dọn hằng ngày
+  const stg=ctx.stagingDir_();files[vd.drive_file_id].parent=stg;ctx.dailyCleanup();
+  ok(par(vd.drive_file_id).name=='Quyet_dinh','dailyCleanup chuyển tệp còn kẹt ở thư mục tạm vào đúng thư mục');
+  r=call('deleteDoc',T.admin,{docId:vid});ok(r.ok&&files[vd.drive_file_id].trashed,'xóa văn bản: tệp vào thùng rác sau khi nhả khóa');
 }
 console.log(`\nKẾT QUẢ: ${pass} đạt, ${fail} lỗi`);process.exit(fail?1:0);

@@ -12,7 +12,7 @@ const fmt = (d, p) => {
   const Y = t.getUTCFullYear(), M = z(t.getUTCMonth() + 1), D = z(t.getUTCDate()), h = z(t.getUTCHours()), m = z(t.getUTCMinutes()), s = z(t.getUTCSeconds());
   return p === 'yyyy-MM-dd' ? `${Y}-${M}-${D}` : `${Y}-${M}-${D}T${h}:${m}:${s}`;
 };
-const Utilities = {
+const Utilities = { slept: [], sleep(ms) { this.slept.push(ms); },
   formatDate: (d, tz, p) => fmt(d, p === 'yyyy-MM-dd' ? p : 'dt'),
   base64Decode: s => [...Buffer.from(s, 'base64')],
   base64Encode: b => Buffer.from(b).toString('base64'),
@@ -78,7 +78,7 @@ function mkFolder(name) {
     getFoldersByName: n => { const m = f.kids.filter(k => k.name === n); let i = 0; return { hasNext: () => i < m.length, next: () => m[i++] }; },
     getFolders: () => { let i = 0; return { hasNext: () => i < f.kids.length, next: () => f.kids[i++] }; },
     createFolder: n => { const k = mkFolder(n); k.id = 'D' + (++fid); k.parent = f; files[k.id] = k; f.kids.push(k); return k; },
-    createFile: blob => { const id = 'F' + (++fid); files[id] = { id, blob, trashed: false, parent: f, getId: () => id, getBlob: () => blob, setTrashed(v) { this.trashed = v; }, setName(n) { this.blob.setName(n); return this; }, moveTo(d) { this.parent = d; return this; }, access: 'PRIVATE', getSharingAccess() { return this.access; }, setSharing(a, p) { this.access = a; this.perm = p; return this; } }; return files[id]; },
+    createFile: blob => { driveOp('create'); const id = 'F' + (++fid); files[id] = { id, blob, trashed: false, parent: f, getId: () => id, getBlob: () => blob, getParents() { let i = 0; const p = this.parent; return { hasNext: () => !i && !!p, next: () => (i++, p) }; }, setTrashed(v) { driveOp('trash'); this.trashed = v; }, setName(n) { driveOp('rename'); this.blob.setName(n); return this; }, moveTo(d) { driveOp('move'); this.parent = d; return this; }, access: 'PRIVATE', getSharingAccess() { return this.access; }, setSharing(a, p) { this.access = a; this.perm = p; return this; } }; return files[id]; },
     getId: () => f.id, getUrl: () => 'u'
   };
   return f;
@@ -86,7 +86,7 @@ function mkFolder(name) {
 const DriveApp = {
   Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' }, Permission: { VIEW: 'VIEW' },
   createFolder: n => { const f = mkFolder(n); f.id = 'D' + (++fid); files[f.id] = f; return f; },
-  getFolderById: id => files[id], getFileById: id => files[id]
+  getFolderById: id => { if (!files[id]) throw new Error("Không tìm thấy thư mục " + id); return files[id]; }, getFileById: id => { if (!files[id]) throw new Error("Không tìm thấy tệp " + id); return files[id]; }
 };
 
 // ---- CacheService giả lập (hết hạn theo đồng hồ giả) ----
@@ -98,13 +98,17 @@ const CacheService = {
       getAll: ks => { const o = {}; ks.forEach(k => { const v = c.get(k); if (v != null) o[k] = v; }); return o; },
       put: (k, v, t = 600) => { cacheStore.set(k, { v: String(v), exp: clock.getTime() + t * 1000 }); },
       putAll: (o, t = 600) => { for (const k in o) c.put(k, o[k], t); },
+      remove: k => cacheStore.delete(k),
       removeAll: ks => ks.forEach(k => cacheStore.delete(k))
     };
     return c;
   }
 };
 
-const LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+// lockState: theo dõi việc ghi Drive (tạo/chuyển/đổi tên/xóa tệp) xảy ra khi đang giữ khóa
+const lockState = { held: 0, driveInLock: [] };
+const driveOp = op => { if (lockState.held) lockState.driveInLock.push(op); };
+const LockService = { getScriptLock: () => ({ waitLock() { lockState.held++; }, releaseLock() { lockState.held--; } }) };
 const ContentService = { createTextOutput: t => ({ t, setMimeType() { return this; } }), MimeType: { JSON: 'json' } };
 const tokenDB = {};   // token Google giả: tokenDB[token] = nội dung mà tokeninfo sẽ trả về
 // Gemini giả: gemini.reply = hàm (body, url, opts) → {code, body}; gemini.calls ghi lại các yêu cầu đã gửi
@@ -129,7 +133,7 @@ class FakeDate extends RealDate {
   constructor(...a) { if (a.length) super(...a); else super(clock.getTime()); }
   static now() { return clock.getTime(); }
 }
-const ctx = { console, CacheService, PropertiesService, Utilities, SpreadsheetApp, DriveApp, LockService, ContentService, UrlFetchApp, ScriptApp, Logger, Date: FakeDate, Buffer, Error, JSON, Math, String, Number, Array, Object, parseInt, isNaN, encodeURIComponent };
+const ctx = { lockState, console, CacheService, PropertiesService, Utilities, SpreadsheetApp, DriveApp, LockService, ContentService, UrlFetchApp, ScriptApp, Logger, Date: FakeDate, Buffer, Error, JSON, Math, String, Number, Array, Object, parseInt, isNaN, encodeURIComponent };
 vm.createContext(ctx);
 for (const f of ['Code.gs', 'Auth.gs', 'Db.gs', 'Api.gs', 'Docs.gs', 'Ai.gs', 'HoSo.gs', 'BangTin.gs', 'Setup.gs']) {
   // const/class ở cấp cao nhất không lộ ra ngoài vm, đổi sang var để mã khác dùng được

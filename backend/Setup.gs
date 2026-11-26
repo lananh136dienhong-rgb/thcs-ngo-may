@@ -181,8 +181,22 @@ function dailyCleanup() {
     const n = Db.removeWhere('Notifications', function (x) { return String(x.created_at).slice(0, 10) < cut; });
     const s = Db.removeWhere('AiSuggestions', function (x) { return x.status === 'skipped'; });
     const b = annPurge_();   // Bảng tin: thông báo đăng quá 30 ngày
+    try { fixStrayFiles_(); } catch (e) { console.error(e); }
     Logger.log('Đã xóa ' + n + ' thông báo cũ hơn ' + NOTIF_KEEP_DAYS + ' ngày, ' + s + ' đề xuất AI đã bỏ qua và ' + b + ' thông báo Bảng tin hết hạn.');
     return { notifications: n, suggestions: s, announcements: b };
+  });
+}
+// Văn bản đã vào kho nhưng tệp còn nằm ở thư mục tạm (việc chuyển sau khi nhả khóa bị lỗi): chuyển lại cho đúng.
+function fixStrayFiles_() {
+  const stg = stagingDir_().getId(), ags = agencies_();
+  Db.all('Documents').forEach(function (d) {
+    if (yes_(d.is_deleted) || !yes_(d.reviewed) || !d.drive_file_id) return;
+    try {
+      const f = DriveApp.getFileById(d.drive_file_id), it = f.getParents();
+      if (!it.hasNext() || it.next().getId() !== stg) return;
+      const ag = ags.find(function (a) { return a.code === code_(d.agency); });
+      if (ag && d.tag) f.moveTo(docDir_(ag, d.tag));
+    } catch (e) { console.error(e); }
   });
 }
 function installCleanupTrigger() {
@@ -204,7 +218,7 @@ function aiSelfTest() {
   const sample = 'UBND TỈNH GIA LAI\nSỞ GIÁO DỤC VÀ ĐÀO TẠO\nSố: 1234/SGDĐT-GDTrH\nGia Lai, ngày 05 tháng 11 năm 2026\nV/v tổ chức Hội thi Khoa học kỹ thuật cấp trường\nKính gửi: Các trường THCS trên địa bàn.\n'
     + 'Thực hiện kế hoạch năm học, Sở đề nghị các trường: 1) Xây dựng kế hoạch tổ chức hội thi và gửi về Sở trước ngày 30/11/2026. 2) Báo cáo kết quả hội thi trong thời hạn 05 ngày làm việc kể từ ngày kết thúc.\nNơi nhận: Như trên; Lưu VT.';
   const tags = aiTags_();
-  const raw = aiParse_(aiCall_(aiSystem_(tags), [{ text: 'Hôm nay là ' + today_() + '. Tên tệp: mau.txt. NỘI DUNG VĂN BẢN:\n' + sample + '\nHãy phân tích và trả về JSON.' }]));
+  const raw = aiParse_(aiCall_(aiSystem_(tags, true), [{ text: 'Hôm nay là ' + today_() + '. Tên tệp: mau.txt. NỘI DUNG VĂN BẢN:\n' + sample + '\nHãy phân tích và trả về JSON.' }]));
   const res = aiNormalize_(raw, { uploaded_at: now_(), name: 'mau.txt' }, tags);
   Logger.log('Kết quả AI đọc thử:\n' + JSON.stringify(res, null, 2));
   Logger.log('ĐÚNG KỲ VỌNG nếu: loại = Công văn, cơ quan = 03, có nhiệm vụ "Xây dựng kế hoạch…" với hạn gần 30/11/2026 (sớm hơn 2 ngày, lùi về ngày làm việc).');

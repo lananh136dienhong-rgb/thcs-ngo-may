@@ -32,7 +32,7 @@ function apiBootstrap_(u) {
     ags: agencies_().map(function (a) { return { c: a.code, n: a.name, f: a.folder }; }),
     tf: Db.all('DocTags').filter(function (t) { return yes_(t.active); }).reduce(function (m, t) { m[t.tag_name] = typeFolder_(t.tag_name); return m; }, {}),
     tags: Db.all('DocTags').filter(function (t) { return yes_(t.active); }).map(function (t) { return t.tag_name; }),
-    maxFileMB: CFG.MAX_FILE_MB,
+    maxFileMB: CFG.MAX_FILE_MB, aiPar: aiParallel_(),
     // Sổ công văn đến: danh sách hồ sơ (admin, văn thư, leader được tiếp nhận), lĩnh vực, người được tiếp nhận hồ sơ
     hs: hsView_(u), lvs: lvs_(), rcv: rcvView_(u),
     ann: annView_()   // Bảng tin: mọi cấp đều thấy
@@ -67,15 +67,16 @@ function userNames_() {
 }
 // mgr = admin hoặc leader: xem cả văn bản đang chờ phân loại và đầy đủ gợi ý của AI. Văn thư xem đầy đủ gợi ý AI của tệp thuộc hồ sơ công văn.
 // hs: mã hồ sơ công văn ('NHAP' = đang tiếp nhận), hr: main (văn bản chính) | att (phụ lục), dd: ngày văn bản.
-function docView_(d, mgr, name, u) {
-  return { id: d.doc_id, n: d.name, sz: d.size_bytes, d: String(d.uploaded_at).slice(0, 10), by: name[d.uploaded_by] || '', k: d.tag || '', ok: yes_(d.reviewed) ? 1 : 0, g: d.drive_file_id, ag: code_(d.agency), no: d.doc_no || '', sm: d.summary || '', ai: aiDocView_(d, mgr || (isSec_(u) && !!d.hs_id)), mine: d.uploaded_by === u.user_id ? 1 : 0,
+// cl: người đang xem được duyệt phân loại văn bản này; sg: người tải chọn nhận đề xuất nhiệm vụ từ AI.
+function docView_(d, mgr, name, u, mgrIds) {
+  return { cl: !yes_(d.reviewed) && !d.hs_id && canClassify_(u, d, mgrIds) ? 1 : 0, sg: yes_(d.ai_sug) ? 1 : 0, id: d.doc_id, n: d.name, sz: d.size_bytes, d: String(d.uploaded_at).slice(0, 10), by: name[d.uploaded_by] || '', k: d.tag || '', ok: yes_(d.reviewed) ? 1 : 0, g: d.drive_file_id, ag: code_(d.agency), no: d.doc_no || '', sm: d.summary || '', ai: aiDocView_(d, mgr || (isSec_(u) && !!d.hs_id)), mine: d.uploaded_by === u.user_id ? 1 : 0,
     hs: d.hs_id || '', hr: d.hs_role || '', dd: d.doc_date || '' };
 }
 function docsView_(u) {
-  const mgr = isMgr_(u), name = userNames_();
+  const mgr = isMgr_(u), name = userNames_(), ids = mgrIds_();
   const sec = isSec_(u);
   return Db.all('Documents').filter(function (d) { return !yes_(d.is_deleted) && (mgr || yes_(d.reviewed) || d.uploaded_by === u.user_id || (sec && d.hs_id && d.hs_id !== HS_DRAFT)); })
-    .map(function (d) { return docView_(d, mgr, name, u); });
+    .map(function (d) { return docView_(d, mgr, name, u, ids); });
 }
 function tasksView_(u, onlyId) {
   const admin = isAdmin_(u), name = {}, role = {}, pos = {};
@@ -172,6 +173,7 @@ function userById_(id) { return Db.all('Users').find(function (x) { return x.use
 // --- tệp ---
 function files_(arr) {
   arr = arr || [];
+  if (arr.pre) return arr;   // đã kiểm tra và lưu lên Drive ở preSaveFiles_
   if (arr.length > 5) throw new AppError('Mỗi lần chỉ được đính tối đa 5 tệp', 'BAD');
   return arr.map(function (f) {
     const name = str_(f.name, 120, 'Tên tệp', true);
@@ -203,11 +205,26 @@ function share_(file) {
   return file;
 }
 function stamp_(at) { return at.replace(/[-:]/g, '').replace('T', '-').slice(0, 13); }
+function taskDirId_(folder, taskId) {
+  return dirId_(folder + '/' + taskId, function () { return child_(DriveApp.getFolderById(prop_(folder)), taskId); });
+}
 function saveTaskFiles_(taskId, kind, fls, userId, at) {
   const folder = kind === 'giao' ? 'FOLDER_GIAO' : 'FOLDER_NOPBAI', who = userById_(userId);
+  if (!fls.length) return;
+  const dirId = fls.pre ? taskDirId_(folder, taskId) : '';
   fls.forEach(function (fl) {
     const prefix = kind === 'giao' ? taskId + '_' : taskId + '_' + slug_(who.full_name) + '_' + stamp_(at) + '_';
-    const driveId = saveDrive_(folder, taskId, fl, prefix);
+    let driveId;
+    if (fl.driveId) {   // tệp đã lưu trước khi vào khóa: sau khi nhả khóa mới chuyển vào thư mục nhiệm vụ và đặt tên chính thức
+      driveId = fl.driveId;
+      const name = prefix + slug_(fl.name);
+      afterLock_(function () {
+        const f = DriveApp.getFileById(driveId);
+        try { f.moveTo(DriveApp.getFolderById(dirId)); }
+        catch (e) { forgetDir_(folder + '/' + taskId); f.moveTo(child_(DriveApp.getFolderById(prop_(folder)), taskId)); }
+        f.setName(name);
+      });
+    } else driveId = saveDrive_(folder, taskId, fl, prefix);
     Db.append('TaskFiles', { file_id: Db.nextId('TaskFiles', 'file_id', 'F', 3), task_id: taskId, kind: kind, name: fl.name, drive_file_id: driveId, uploaded_by: userId, uploaded_at: at });
   });
 }
@@ -284,7 +301,8 @@ function apiEditTask_(u, r) {
   const given = Db.all('TaskFiles').filter(function (f) { return f.task_id === t.task_id; }), fmap = {};
   given.forEach(function (f) { let n = f.name, i = 2; while (fmap[n] && fmap[n] !== f.file_id) n = f.name + ' (' + (i++) + ')'; fmap[n] = f.file_id; f._n = n; });
   given.filter(function (f) { return f.kind === 'giao' && keep.indexOf(f._n) < 0; }).forEach(function (f) {
-    try { DriveApp.getFileById(f.drive_file_id).setTrashed(true); } catch (e) { console.error(e); }
+    const gid = f.drive_file_id;
+    afterLock_(function () { DriveApp.getFileById(gid).setTrashed(true); });
     Db.removeWhere('TaskFiles', function (x) { return x.file_id === f.file_id; });
   });
   saveTaskFiles_(t.task_id, 'giao', fls, u.user_id, at);

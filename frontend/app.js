@@ -5,7 +5,7 @@
  *  - Các hàm vẽ giao diện (aOv, sOv, dtl, modal, draw...) đọc các biến này và dựng HTML.
  *  - Mọi thao tác ghi dữ liệu đi qua act(...) → API.call → backend kiểm tra quyền → tải lại dữ liệu → vẽ lại.
  */
-let ME='',TD='',TAGS=[],T=[],D=[],N=[],PPL=[],NS=[],SUG=[],AGS=[],TF={},AIOK=0,BV='';const FV='15';
+let ME='',TD='',TAGS=[],T=[],D=[],N=[],PPL=[],NS=[],SUG=[],AGS=[],TF={},AIOK=0,BV='',AIPAR=3;const FV='16';
 const PR={a:null,s:null,l:null};   // hồ sơ người đang đăng nhập (dùng chung cho 3 vai trò)
 const $=s=>document.querySelector(s),fd=i=>i.split('-').reverse().join('/'),ini=n=>n.split(' ').slice(-2).map(w=>w[0]).join('');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -38,11 +38,21 @@ const RG='grid-template-columns:minmax(220px,2.4fr) minmax(130px,1.1fr) minmax(1
 const rows=L=>`<div class="sc"><div class="tr h" style="${RG}"><span>NHIỆM VỤ</span><span>NGƯỜI TẠO</span><span>NGƯỜI THỰC HIỆN</span><span>CƠ SỞ</span><span>ƯU TIÊN</span><span>HẠN</span><span></span></div>${L.map(t=>`<div class="tr" style="${RG}" tabindex="0" data-a="open" data-id="${t.id}"><div><span class="id">${t.id}</span><div class="tt">${esc(t.title)}</div><div>${bds(t)}</div></div><div>${esc(t.by||'')}${t.byP?`<div class="sub">${esc(t.byP)}</div>`:''}</div><div>${t.as.map(a=>`<div style="display:flex;gap:6px;align-items:center;margin:2px 0"><span class="av" style="width:24px;height:24px;font-size:9px">${ini(a)}</span>${esc(a)}</div>`).join('')}</div><div>${esc(t.cs)}</div><div>${prb(t.pri)}</div><div class="${od(t)?'late':''}">${fd(t.due)}</div><span>›</span></div>`).join('')||'<p class="sub" style="padding:20px">Chưa có nhiệm vụ phù hợp bộ lọc. Hãy thử bỏ bớt điều kiện lọc.</p>'}</div>`;
 const nots=(r,k)=>nl(r).slice(0,k||99).map(n=>`<div class="nt ${n.n?'':'rd'}" data-a="${n.id?(/^TB-/.test(n.id)?'go':'open'):''}" data-p="ov" data-id="${n.id}" style="cursor:pointer"><div style="flex:1"><b>${esc(n.t)}</b><div class="sub">${n.id?n.id+' · ':''}${n.at}</div></div></div>`).join('')||'<p class="sub">Chưa có thông báo.</p>';
 // Thứ tự: Tổng quan, Tạo nhiệm vụ, Đề xuất AI, Giám sát nhiệm vụ / Nhiệm vụ của tôi, Tải công văn, Danh sách công văn, Tải văn bản, Kho văn bản, Thống kê, Nhân sự, Cài đặt, Thông báo
-function nav(){const a=isA(),it=a?[['ov','Tổng quan'],['cr','Tạo nhiệm vụ'],['ai','Đề xuất nhiệm vụ từ AI'],['mo','Giám sát nhiệm vụ'],['tn','Tải công văn'],['so','Danh sách công văn'],['up','Tải văn bản'],['dc','Kho văn bản'],['rp','Thống kê'],['ns','Nhân sự'],['cfg','Cài đặt'],['nt','Thông báo']]
- :isL()?[['ov','Tổng quan'],['cr','Tạo nhiệm vụ'],['ai','Đề xuất nhiệm vụ từ AI'],['gm','Giám sát nhiệm vụ'],['mo','Nhiệm vụ của tôi'],...(rcvMe()?[['so','Danh sách công văn'],['hm','Công văn tôi phụ trách']]:[]),['up','Tải văn bản'],['dc','Kho văn bản'],['nt','Thông báo']]
- :isSec()?[['ov','Tổng quan'],['mo','Nhiệm vụ'],['tn','Tải công văn'],['so','Danh sách công văn'],['dc','Kho văn bản'],['nt','Thông báo']]:[['ov','Tổng quan'],['mo','Nhiệm vụ'],['dc','Kho văn bản'],['nt','Thông báo']];
-const cur=S.page;const unread=nl(rk()).filter(n=>n.n).length,pend=D.filter(d=>!d.ok&&!d.hs).length;
-return it.map(([k,l])=>`<button class="nv ${cur==k?'on':''}" data-a="go" data-p="${k}">${l}${k=='nt'&&unread?'<span class="dot"></span>':''}${k=='mo'&&!a?`<em>${mine().length}</em>`:''}${k=='mo'&&a?`<em>${T.length}</em>`:''}${k=='gm'?`<em>${created().length}</em>`:''}${k=='ns'?`<em>${NS.length}</em>`:''}${k=='ai'&&SUG.length?`<em>${SUG.length}</em>`:''}${k=='up'&&pend?`<em>${pend}</em>`:''}${k=='so'?`<em>${HS.length}</em>`:''}${k=='hm'?`<em>${HS.filter(h=>h.ld==myId()).length}</em>`:''}${k=='tn'&&hsDraft().length?`<em>${hsDraft().length}</em>`:''}</button>`).join('')}
+// Menu: mục lớn (Nhiệm vụ, Công văn, Văn bản) bấm để mở/đóng danh sách mục nhỏ; nhóm chỉ còn một mục thì hiện như mục thường.
+const NAVG={nv:'Nhiệm vụ',cv:'Công văn',vb:'Văn bản'};
+function navItems(){
+ if(isA())return [['ov','Tổng quan'],['g','nv',[['cr','Tạo nhiệm vụ'],['ai','Đề xuất nhiệm vụ từ AI'],['mo','Giám sát nhiệm vụ']]],['g','cv',[['tn','Tải công văn'],['so','Danh sách công văn']]],['g','vb',[['up','Tải văn bản'],['dc','Kho văn bản']]],['rp','Thống kê'],['ns','Nhân sự'],['cfg','Cài đặt'],['nt','Thông báo']];
+ if(isL())return [['ov','Tổng quan'],['g','nv',[['cr','Tạo nhiệm vụ'],['ai','Đề xuất nhiệm vụ từ AI'],['gm','Giám sát nhiệm vụ'],['mo','Nhiệm vụ của tôi']]],...(rcvMe()?[['g','cv',[['so','Danh sách công văn'],['hm','Công văn tôi phụ trách']]]]:[]),['g','vb',[['up','Tải văn bản'],['dc','Kho văn bản']]],['nt','Thông báo']];
+ if(isSec())return [['ov','Tổng quan'],['mo','Nhiệm vụ'],['g','cv',[['tn','Tải công văn'],['so','Danh sách công văn']]],['dc','Kho văn bản'],['nt','Thông báo']];
+ return [['ov','Tổng quan'],['mo','Nhiệm vụ'],['dc','Kho văn bản'],['nt','Thông báo']]}
+const navOpen=(g,kids)=>S.navo&&g in S.navo?S.navo[g]:kids.some(([k])=>k==S.page);
+function nav(){const a=isA(),cur=S.page;const unread=nl(rk()).filter(n=>n.n).length,pend=D.filter(d=>!d.ok&&!d.hs&&d.cl).length,dr=hsDraft().length;
+ const badge=k=>`${k=='nt'&&unread?'<span class="dot"></span>':''}${k=='mo'&&!a?`<em>${mine().length}</em>`:''}${k=='mo'&&a?`<em>${T.length}</em>`:''}${k=='gm'?`<em>${created().length}</em>`:''}${k=='ns'?`<em>${NS.length}</em>`:''}${k=='ai'&&SUG.length?`<em>${SUG.length}</em>`:''}${k=='up'&&pend?`<em>${pend}</em>`:''}${k=='so'?`<em>${HS.length}</em>`:''}${k=='hm'?`<em>${HS.filter(h=>h.ld==myId()).length}</em>`:''}${k=='tn'&&dr?`<em>${dr}</em>`:''}`;
+ const need=k=>(k=='ai'&&SUG.length)||(k=='up'&&pend)||(k=='tn'&&dr);   // mục nhỏ đang có việc chờ: nhóm đóng thì hiện chấm xanh
+ const item=(k,l,sub)=>`<button class="nv${sub?' nvc':''} ${cur==k?'on':''}" data-a="go" data-p="${k}">${l}${badge(k)}</button>`;
+ return navItems().map(x=>{if(x[0]!='g')return item(x[0],x[1]);const [,g,kids]=x;if(kids.length==1)return item(kids[0][0],kids[0][1]);
+  const open=navOpen(g,kids),inG=kids.some(([k])=>k==cur);
+  return `<div class="nvg${open?' open':''}"><button class="nv nvh${inG?' in':''}" data-a="navg" data-g="${g}" aria-expanded="${open}">${NAVG[g]}${!open&&kids.some(([k])=>need(k))?'<span class="dot"></span>':''}<span class="car" aria-hidden="true">▾</span></button>${open?`<div class="nvs">${kids.map(([k,l])=>item(k,l,1)).join('')}</div>`:''}</div>`}).join('')}
 /* ---------- ADMIN ---------- */
 /* aOv: xem phần TỔNG QUAN bên dưới */
 function paintPick(){const s=$('#sg'),c=$('#chips');if(!s)return;c.innerHTML=S.pick.map(n=>`<span class="chip">${esc(n)}<button type="button" data-a="unpick" data-v="${esc(n)}" aria-label="Bỏ ${esc(n)}">✕</button></span>`).join('');
@@ -79,8 +89,8 @@ const lMo=()=>monitor(created(),'Giám sát nhiệm vụ','Các nhiệm vụ do 
 const AGN=c=>AGS.find(a=>a.c==c)?.n||'';
 const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/[-_.\/]+/g,' ');
 const kfl=L=>{const f=S.kf,q=nrm(f.q).trim();return L.filter(d=>(!q||nrm(d.id+' '+d.n+' '+d.no+' '+d.sm).includes(q))&&(!f.k||d.k==f.k)&&(!f.ag||d.ag==f.ag))};
-const RUN=new Set(),KICK=new Set();let aiQ=Promise.resolve();
-const upForm=adm=>`<form class="card fm" data-f="doc" style="margin-bottom:14px"><input type="file" name="fl" required> <button class="btn t">Tải lên</button><div class="sub" style="margin-top:8px">${adm?(AIOK?'Sau khi tải lên, AI đọc văn bản và gợi ý phân loại để bạn xác nhận. ':'AI chưa được bật nên bạn phân loại thủ công. '):'Văn bản bạn tải lên sẽ chờ được xác nhận phân loại rồi mới vào kho. '}Hệ thống chặn văn bản trùng tên và dung lượng.</div><div class="err">${esc(S.err)}</div></form>`;
+const RUN=new Set(),KICK=new Set(),AIW=[];let aiN=0;   // AIW: tệp chờ đến lượt; aiN: số tệp AI đang đọc
+const upForm=adm=>`<form class="card fm" data-f="doc" style="margin-bottom:14px"><input type="file" name="fl" required>${adm&&mgr()?`<label class="chk"><input type="checkbox" name="sug" value="1"> Nhận đề xuất nhiệm vụ từ AI cho văn bản tải lên</label>`:''} <button class="btn t">Tải lên</button><div class="sub" style="margin-top:8px">${adm?(AIOK?'Sau khi tải lên, AI đọc văn bản và gợi ý phân loại để bạn xác nhận. ':'AI chưa được bật nên bạn phân loại thủ công. '):'Văn bản bạn tải lên sẽ chờ được xác nhận phân loại rồi mới vào kho. '}Hệ thống chặn văn bản trùng tên và dung lượng.</div><div class="err">${esc(S.err)}</div></form>`;
 const tagCard=()=>`<div class="card" style="margin-bottom:14px"><h2>Thẻ phân loại theo loại văn bản</h2><div class="sub" style="margin-bottom:8px">Thêm, đổi tên hoặc xóa thẻ. AI chỉ chọn trong các thẻ này. Đổi tên sẽ cập nhật cho mọi văn bản đang dùng thẻ đó.</div>${TAGS.map(g=>`<span class="chip">${esc(g)}<button data-a="tren" data-v="${esc(g)}" aria-label="Đổi tên ${esc(g)}">✎</button><button data-a="tdel" data-v="${esc(g)}" aria-label="Xóa ${esc(g)}">✕</button></span>`).join('')}<form data-f="tag" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><input name="g" placeholder="Tên thẻ mới" required><button class="btn o">Thêm thẻ</button></form></div>
 <div class="card" style="margin-bottom:14px"><h2>Thẻ phân loại theo cơ quan ban hành</h2><div class="sub" style="margin-bottom:8px">Thêm cơ quan mới khi cần (hệ thống tự tạo thư mục tương ứng trong Drive). Đổi tên chỉ đổi tên hiển thị. Chỉ xóa được cơ quan chưa có văn bản nào.</div>${AGS.map(g=>`<span class="chip">${esc(g.n)}<button data-a="aren" data-v="${g.c}" aria-label="Đổi tên ${esc(g.n)}">✎</button><button data-a="adel" data-v="${g.c}" aria-label="Xóa ${esc(g.n)}">✕</button></span>`).join('')}<form data-f="agency" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><input name="g" placeholder="Tên cơ quan mới" required style="min-width:260px"><button class="btn o">Thêm cơ quan</button></form></div>`;
 const svp=(k,c)=>{const g=AGS.find(x=>x.c==c);return k&&g?`Sẽ lưu vào: Drive › <b>${esc(g.f)}</b> › <b>${esc(TF[k]||k)}</b>`:'Hãy chọn loại văn bản và cơ quan ban hành để đưa văn bản vào kho.'};
@@ -93,11 +103,11 @@ function upRow(d){const a=d.ai||{},r=a.r,run=RUN.has(d.id)||a.st=='reading'||a.s
 <select data-sel="k" data-id="${d.id}" aria-label="Loại văn bản"><option value="">Chọn loại văn bản</option>${TAGS.map(g=>`<option ${g==sel.k?'selected':''}>${esc(g)}</option>`).join('')}</select>
 <select data-sel="ag" data-id="${d.id}" aria-label="Cơ quan ban hành"><option value="">Chọn cơ quan ban hành</option>${AGS.map(x=>`<option value="${x.c}" ${x.c==sel.ag?'selected':''}>${esc(x.n)}</option>`).join('')}</select>${cf}
 <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn t" data-a="cfm" data-id="${d.id}" ${run?'disabled':''}>Lưu và đồng ý</button>${AIOK&&!run&&a.st!='ready'?`<button class="btn" data-a="runai" data-id="${d.id}">Chạy AI</button>`:''}${isA()?`<button class="btn" data-a="ddel" data-id="${d.id}" style="color:#d23b3b" aria-label="Xóa ${d.id}">Xóa</button>`:''}</span></div>
-<div class="upd"><div>${l1}</div>${r?.q?`<div class="sub"><i>“${esc(r.q)}”</i></div>`:''}<div id="sv-${d.id}">${svp(sel.k,sel.ag)}</div>${r?.nt?`<div class="sub">✦ AI tìm thấy ${r.nt} việc cần làm. Sau khi bạn đồng ý, các việc này xuất hiện ở mục “Đề xuất nhiệm vụ từ AI”.</div>`:''}${r&&!r.nt&&!r.mat?`<div class="sub">✦ AI không thấy việc nào nhà trường cần làm${r.tn?': '+esc(r.tn):' (văn bản chỉ để biết)'}. Bạn vẫn có thể tự giao việc ở mục Tạo nhiệm vụ.</div>`:''}${r?.mat?'<div style="color:#d23b3b">⚠ Văn bản Mật: AI không gợi ý nhiệm vụ. Không nên tải văn bản mật lên hệ thống.</div>':''}</div></div>`}
+<div class="upd"><div>${l1}</div>${r?.q?`<div class="sub"><i>“${esc(r.q)}”</i></div>`:''}<div id="sv-${d.id}">${svp(sel.k,sel.ag)}</div>${d.sg&&r?.nt?`<div class="sub">✦ AI tìm thấy ${r.nt} việc cần làm. Sau khi bạn đồng ý, các việc này xuất hiện ở mục “Đề xuất nhiệm vụ từ AI”.</div>`:''}${!d.sg&&r?'<div class="sub">Không nhận đề xuất nhiệm vụ cho văn bản này.</div>':''}${d.sg&&r&&!r.nt&&!r.mat?`<div class="sub">✦ AI không thấy việc nào nhà trường cần làm${r.tn?': '+esc(r.tn):' (văn bản chỉ để biết)'}. Bạn vẫn có thể tự giao việc ở mục Tạo nhiệm vụ.</div>`:''}${r?.mat?'<div style="color:#d23b3b">⚠ Văn bản Mật: AI không gợi ý nhiệm vụ. Không nên tải văn bản mật lên hệ thống.</div>':''}</div></div>`}
 const verBar=()=>BV?`<div class="sub" style="margin:-6px 0 10px">Giao diện v${FV} · Máy chủ ${esc(BV)}</div>`:`<div class="card" style="background:#fdecec;border-color:#d23b3b;margin-bottom:12px"><b style="color:#d23b3b">Máy chủ (Apps Script) đang chạy bản CŨ, chưa có tính năng AI.</b><div class="sub">Hãy dán lại các file .gs, rồi Deploy → Manage deployments → bút chì → New version → Deploy. Nếu bạn tạo “New deployment” thì địa chỉ /exec đổi, phải sửa API_URL trong config.js.</div></div>`;
-function aUp(){const P=D.filter(d=>!d.ok&&!d.hs);
+function aUp(){const P=D.filter(d=>!d.ok&&!d.hs&&d.cl);
 return `<h1>Tải văn bản</h1>${verBar()}<p class="sub">Tải văn bản mới lên. AI (nếu bật) đọc và gợi ý phân loại; nếu không bạn tự chọn. <b>Văn bản chỉ vào Kho văn bản sau khi bạn chọn loại văn bản, cơ quan ban hành và bấm “Lưu và đồng ý”.</b></p>${upForm(1)}
-<div class="card sc" style="margin-bottom:14px"><h2>Chờ xác nhận phân loại (${P.length})</h2><div class="sub" style="margin-bottom:8px">Muốn sửa gợi ý của AI, đổi lựa chọn trong ô rồi bấm “Lưu và đồng ý”. Hệ thống ghi nhận các lần sửa để gợi ý chính xác hơn.</div><div class="tr h" style="grid-template-columns:${UPG};min-width:1000px"><span>MÃ VĂN BẢN</span><span>TÊN TỆP</span><span>NGÀY TẢI</span><span>LOẠI${AIOK?' (AI GỢI Ý)':''}</span><span>CƠ QUAN${AIOK?' (AI GỢI Ý)':''}</span><span>TIN CẬY</span><span>THAO TÁC</span></div>${P.map(upRow).join('')||'<p class="sub" style="padding:20px">Không có văn bản nào đang chờ phân loại.</p>'}</div><p class="sub">${isA()?'Thẻ loại văn bản và cơ quan ban hành nay quản lý ở mục <button class="btn" data-a="go" data-p="cfg" style="padding:2px 8px;font-size:12px">Cài đặt</button>. Tệp của hồ sơ công văn được xác nhận ở mục Sổ công văn đến.':'Thẻ phân loại và cơ quan ban hành do Hiệu trưởng quản lý. Chỉ Hiệu trưởng được xóa văn bản.'}</p>`}
+<div class="card sc" style="margin-bottom:14px"><h2>Chờ xác nhận phân loại (${P.length})</h2><div class="sub" style="margin-bottom:8px">Chỉ gồm văn bản bạn tải lên${isA()?' và văn bản nhân viên, văn thư tải lên':''}. Muốn sửa gợi ý của AI, đổi lựa chọn trong ô rồi bấm “Lưu và đồng ý”.</div><div class="tr h" style="grid-template-columns:${UPG};min-width:1000px"><span>MÃ VĂN BẢN</span><span>TÊN TỆP</span><span>NGÀY TẢI</span><span>LOẠI${AIOK?' (AI GỢI Ý)':''}</span><span>CƠ QUAN${AIOK?' (AI GỢI Ý)':''}</span><span>TIN CẬY</span><span>THAO TÁC</span></div>${P.map(upRow).join('')||'<p class="sub" style="padding:20px">Không có văn bản nào đang chờ phân loại.</p>'}</div><p class="sub">${isA()?'Thẻ loại văn bản và cơ quan ban hành nay quản lý ở mục <button class="btn" data-a="go" data-p="cfg" style="padding:2px 8px;font-size:12px">Cài đặt</button>. Tệp của hồ sơ công văn được xác nhận ở mục Sổ công văn đến.':'Thẻ phân loại và cơ quan ban hành do Hiệu trưởng quản lý. Chỉ Hiệu trưởng được xóa văn bản.'}</p>`}
 function khoList(adm){const L=kfl(D.filter(d=>d.ok)),gt=`110px minmax(180px,2fr) 90px 130px minmax(150px,1.3fr) 120px ${adm?80:0}px`;   // adm: hiện nút Xóa (chỉ Hiệu trưởng)
  // Bấm tên tệp để tải; cột NGUỒN: mã hồ sơ công văn (bấm để mở hồ sơ) hoặc "Tải lẻ"
  const src=d=>d.hs&&d.hs!='NHAP'?(hsBy(d.hs)?`<button class="btn" data-a="hsopen" data-id="${esc(d.hs)}" style="padding:2px 8px;font-size:12px;color:var(--bt)">${esc(d.hs)}</button>`:`<span class="id" style="font-size:12px">${esc(d.hs)}</span>`)+`<div class="sub">${d.hr=='main'?'Văn bản chính':'Phụ lục'}</div>`:'<span class="sub">Tải lẻ</span>';
@@ -185,7 +195,7 @@ function fitLists(keep){document.querySelectorAll('.ovlist').forEach((l,i)=>{con
 addEventListener('resize',()=>{clearTimeout(fitLists.t);fitLists.t=setTimeout(()=>fitLists([...document.querySelectorAll('.ovlist')].map(x=>x.scrollTop)),150)});
 const hon=()=>{const g=PR.s?.g;return g=='Nữ'?'cô ':g=='Nam'?'thầy ':''};
 const sumLine=(n,parts)=>n?`Hôm nay có ${n} việc cần ${hon()||'bạn '}xử lý${parts.filter(Boolean).length?': '+parts.filter(Boolean).join(', '):''}.`:'Không có việc nào cần xử lý hôm nay.';
-function aOv(){const rev=T.filter(needRev),ex=T.filter(t=>t.ext),ov=T.filter(od),free=HS.filter(h=>!h.ld&&h.st=='Chờ xác nhận'),pend=D.filter(d=>!d.ok&&!d.hs).length;
+function aOv(){const rev=T.filter(needRev),ex=T.filter(t=>t.ext),ov=T.filter(od),free=HS.filter(h=>!h.ld&&h.st=='Chờ xác nhận'),pend=D.filter(d=>!d.ok&&!d.hs&&d.cl).length;
  const items=[...bossItems(T),...free.map(h=>ovIt(dago(h.up)>=3?'l':'w',h.id+' · '+h.idest+' chưa có người phụ trách','Tải lên '+(dago(h.up)?dago(h.up)+' ngày trước':'hôm nay')+(h.lv?' · '+h.lv:''),'Chọn người phụ trách',hsAt(h)))];
  HS.filter(h=>h.st==PEND).forEach(h=>{const p=hsProg(h.id);if(!p.busy&&p.n)items.push(ovIt(dago(h.up)>=1?'a':'w',h.id+' · '+h.idest+' · Chờ tạo hồ sơ',(h.by?'Văn thư '+h.by+' đã lưu':'Đã lưu')+' · Hiệu trưởng cũng xác nhận được','Xác nhận',hsAt(h),dago(h.up)>=1))});
  if(pend)items.push(ovIt('w',pend+' văn bản chờ phân loại','Xem gợi ý của AI và xác nhận','Phân loại','data-a="go" data-p="up"',false));
@@ -326,7 +336,7 @@ saveFile('thong-ke-nhiem-vu-'+TD+'.pdf',mkpdf(J))}
 // loadSeq: nếu có nhiều lần tải chạy song song, chỉ lần gọi MỚI NHẤT được áp dụng (tránh dữ liệu cũ ghi đè dữ liệu mới).
 let loadSeq=0;
 function applyState(d){TD=d.today;ME=d.me.n;PR.a=PR.s=PR.l=d.me;S.role={admin:'a',staff:'s',secretary:'s',leader:'l'}[d.me.role];
- T=d.tasks;D=d.docs;N=d.notifs;PPL=d.people;NS=d.staff||[];TAGS=d.tags;SUG=d.sug||[];AGS=d.ags||[];TF=d.tf||{};AIOK=d.ai||0;BV=d.v||'';HS=d.hs||[];ANN=d.ann||[];LVS=d.lvs||[];RCV=d.rcv||[];RCVME=d.me.rcv||0;CONFIG.MAX_FILE_MB=d.maxFileMB||CONFIG.MAX_FILE_MB;lastList=Date.now();setTimeout(kickAi,0)}
+ T=d.tasks;D=d.docs;N=d.notifs;PPL=d.people;NS=d.staff||[];TAGS=d.tags;SUG=d.sug||[];AGS=d.ags||[];TF=d.tf||{};AIOK=d.ai||0;BV=d.v||'';AIPAR=d.aiPar||3;HS=d.hs||[];ANN=d.ann||[];LVS=d.lvs||[];RCV=d.rcv||[];RCVME=d.me.rcv||0;CONFIG.MAX_FILE_MB=d.maxFileMB||CONFIG.MAX_FILE_MB;lastList=Date.now();setTimeout(kickAi,0)}
 async function load(){const my=++loadSeq;const d=await API.call('bootstrap');if(my!==loadSeq)return;applyState(d)}
 function markRead(){N.forEach(n=>n.n=0);API.call('readNotifs').catch(()=>{})}
 const OK_EXT=/\.(pdf|docx|xlsx|pptx|png|jpe?g|mp4|csv|txt)$/i;
@@ -362,10 +372,12 @@ const dlx=(a,v,g)=>`<button type="button" class="dlx" data-a="${a}" data-v="${es
 function dlTask(t,name){const fid=t?.fmap?.[name];if(!fid)return;if(t.fg?.[name])return dlDrive(t.fg[name],name);return dlRun('f:'+fid,name,()=>API.call('downloadTaskFile',{fileId:fid}))}
 
 // AI đọc văn bản ở nền: tải lên xong trả về ngay, rồi website gọi aiProcess cho từng văn bản đang xếp hàng (lần lượt, không chặn thao tác khác).
+// AI đọc song song tối đa AIPAR tệp (Script property AI_PARALLEL); máy chủ chỉ trả về văn bản vừa đọc, không gửi lại toàn bộ dữ liệu.
 function runAi(id,retry){RUN.add(id);if(retry){toast('AI đang đọc văn bản…');if(!S.m&&!dirty())draw()}
- aiQ=aiQ.then(async()=>{try{const {state}=await API.callR('aiProcess',{docId:id,retry:!!retry});if(state){++loadSeq;applyState(state)}}
+ const job=async()=>{aiN++;try{const r=await API.call('aiProcess',{docId:id,retry:!!retry});if(r&&r.doc){const i=D.findIndex(x=>x.id==r.doc.id);if(i>=0)D[i]=r.doc;else D.push(r.doc)}}
   catch(e){if(e.code=='AUTH')return logout(true);if(retry)toast(e.message)}
-  finally{RUN.delete(id);if(!S.m&&!busy&&!dirty())draw()}})}
+  finally{aiN--;RUN.delete(id);const nx=AIW.shift();if(nx)nx();if(!S.m&&!busy&&!dirty())draw()}};
+ if(aiN<Math.max(1,AIPAR))job();else AIW.push(job)}
 function kickAi(){if(!sessionStorage.getItem('tok'))return;D.forEach(d=>{if(!d.ok&&d.ai&&d.ai.st=='queued'&&(mgr()||d.mine||(isSec()&&d.hs))&&!KICK.has(d.id)){KICK.add(d.id);runAi(d.id,false)}})}
 /* ---------- SỰ KIỆN ---------- */
 let busy=false;
@@ -378,6 +390,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-m
 if(b.dataset.m){S.m=b.dataset.m;return draw()}
 if(a&&hsClick(a,b,e))return;
 if(a&&annClick(a,b))return;
+if(a=='navg'){const g=b.dataset.g,x=navItems().find(y=>y[0]=='g'&&y[1]==g);S.navo=S.navo||{};S.navo[g]=!navOpen(g,x?x[2]:[]);draw();return}
 if(a=='x'){if(e.target!=b)return;S.m=null;return draw()}if(a=='close'){S.m=null;return draw()}
 if(a=='go'){S.hsBack=null;return go(b.dataset.p)}if(a=='open')return go(S.page=='nt'||S.page=='ov'?'mo':S.page,b.dataset.id);if(a=='back')return go(S.page);
 if(a=='go-mo'){S.f=F0();return go('mo')}
@@ -439,7 +452,7 @@ if(k=='create'||k=='sug'){if(!S.pick.length)return toast('Hãy chọn ít nhất
  return act(k=='sug'?'approveSuggestion':'createTask',{id:S.sug,title:F.title,desc:F.desc,pri:F.pri,cs:F.cs,to:F.to,kind:F.kind,due:F.due,assignees:ids,files:fl,docs:S.dp},'Đã giao nhiệm vụ',r=>{S.pick=[];S.dp=[];S.sug=null;go('mo',r.id)})}
 if(k=='doc'){if(!fl.length)return toast('Hãy chọn một tệp');if(busy)return;busy=true;document.body.classList.add('busy');
  const w=document.createElement('div');w.className='tst';w.textContent='Đang tải lên '+fl[0].name+' ('+(fl[0].data.length*.75/1048576).toFixed(1)+' MB)… vui lòng chờ, không đóng trang';document.body.append(w);
- try{const r=await API.call('uploadDoc',{...fl[0]});if(r.doc){D=D.filter(x=>x.id!=r.doc.id);D.unshift(r.doc)}AIOK=r.ai?1:0;
+ try{const r=await API.call('uploadDoc',{...fl[0],sug:F.sug=="1"});if(r.doc){D=D.filter(x=>x.id!=r.doc.id);D.unshift(r.doc)}AIOK=r.ai?1:0;
   toast(mgr()?(r.ai?'Đã tải lên, mã '+r.id+'. AI đang đọc văn bản…':'Đã tải lên, mã '+r.id+'. AI chưa bật, hãy phân loại thủ công.'):'Đã tải lên, mã '+r.id+'. Văn bản chờ được phân loại.');draw();kickAi()}
  catch(x){if(x.code=='AUTH')return logout(true);toast(x.message||'Tải lên không thành công, vui lòng thử lại')}
  finally{w.remove();busy=false;document.body.classList.remove('busy')}return}

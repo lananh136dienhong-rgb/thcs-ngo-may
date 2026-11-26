@@ -55,7 +55,7 @@ class AppError extends Error {
 }
 
 // Số phiên bản backend: mở địa chỉ /exec trên trình duyệt để xem đang chạy bản nào (giúp biết đã Deploy đúng hay chưa).
-const APP_VERSION = 'hs-4';
+const APP_VERSION = 'hs-6';
 function doGet() { return out_({ ok: true, data: 'THCS Ngô Mây API đang chạy, phiên bản ' + APP_VERSION }); }
 
 function doPost(e) {
@@ -68,10 +68,20 @@ function doPost(e) {
     const user = req.action === 'login' ? null : authUser_(req.token);
     let data;
     if (WRITE_ACTIONS.indexOf(req.action) >= 0) {
-      const lock = LockService.getScriptLock();
-      try { lock.waitLock(25000); } catch (x) { throw new AppError('Hệ thống đang bận, vui lòng thử lại sau vài giây', 'BUSY'); }
-      // flush: ghi hẳn mọi thay đổi xuống Sheet TRƯỚC khi nhả khóa, để thao tác khác (VD: AI ghi kết quả) không đọc dữ liệu cũ rồi ghi đè
-      try { data = fn(user, req); } finally { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+      // Tệp đính kèm được lưu lên Drive TRƯỚC khi xin khóa (việc chậm nhất), để nhiều người nộp cùng lúc không phải chờ nhau.
+      const pre = FILE_KIND[req.action] && Array.isArray(req.files) && req.files.length ? preSaveFiles_(req) : null;
+      AFTER_ = [];
+      try {
+        const lock = LockService.getScriptLock();
+        try { lock.waitLock(25000); } catch (x) { throw new AppError('Hệ thống đang bận, vui lòng thử lại sau vài giây', 'BUSY'); }
+        // flush: ghi hẳn mọi thay đổi xuống Sheet TRƯỚC khi nhả khóa, để thao tác khác (VD: AI ghi kết quả) không đọc dữ liệu cũ rồi ghi đè
+        try { data = fn(user, req); } finally { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+      } catch (e) {
+        AFTER_ = null;
+        if (pre) pre.forEach(function (fl) { try { DriveApp.getFileById(fl.driveId).setTrashed(true); } catch (x) { console.error(x); } });
+        throw e;
+      }
+      runAfterLock_();   // chuyển/đổi tên/xóa tệp trên Drive sau khi đã nhả khóa
     } else {
       data = fn(user, req);
     }
@@ -88,6 +98,41 @@ function doPost(e) {
   }
 }
 
+// ===================== VIỆC DRIVE NGOÀI KHÓA =====================
+// Hành động có tệp đính kèm → loại tệp (thư mục Drive). Tệp của các hành động này được lưu trước khi vào khóa.
+const FILE_KIND = { createTask: 'giao', editTask: 'giao', approveSuggestion: 'giao', progress: 'tien_do', submitTask: 'nop' };
+let AFTER_ = null;   // việc Drive chờ làm sau khi nhả khóa (null = không ở trong doPost, làm ngay)
+function afterLock_(fn) { if (AFTER_) AFTER_.push(fn); else fn(); }
+function runAfterLock_() {
+  const jobs = AFTER_ || []; AFTER_ = null;
+  jobs.forEach(function (fn) { try { fn(); } catch (e) { console.error(e && e.stack ? e.stack : e); } });
+}
+// Kiểm tra và lưu tệp vào thư mục gốc (tên tạm). Trong khóa chỉ ghi Sheet; sau khóa tệp mới được chuyển vào thư mục nhiệm vụ.
+function preSaveFiles_(req) {
+  const fls = files_(req.files), root = DriveApp.getFolderById(prop_(FILE_KIND[req.action] === 'giao' ? 'FOLDER_GIAO' : 'FOLDER_NOPBAI'));
+  const saved = [];
+  try {
+    fls.forEach(function (fl) {
+      fl.driveId = share_(root.createFile(Utilities.newBlob(fl.bytes, fl.mime, 'tmp_' + slug_(fl.name)))).getId();
+      delete fl.bytes; saved.push(fl);
+    });
+  } catch (e) {
+    saved.forEach(function (fl) { try { DriveApp.getFileById(fl.driveId).setTrashed(true); } catch (x) { console.error(x); } });
+    throw e;
+  }
+  fls.pre = true; req.files = fls;   // mảng JSON từ website không thể mang cờ pre, nên chỉ tệp đã lưu ở đây mới được nhận là "đã lưu"
+  return fls;
+}
+// Mã thư mục Drive, nhớ trong bộ đệm 6 giờ. Gọi TRONG khóa để không tạo trùng thư mục khi nhiều người cùng thao tác.
+function dirId_(key, find) {
+  const c = CacheService.getScriptCache(), k = 'dir:' + key;
+  const v = c.get(k);
+  if (v) return v;
+  const id = find().getId();
+  try { c.put(k, id, 21600); } catch (e) { console.error(e); }
+  return id;
+}
+function forgetDir_(key) { try { CacheService.getScriptCache().remove('dir:' + key); } catch (e) { console.error(e); } }
 function out_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }

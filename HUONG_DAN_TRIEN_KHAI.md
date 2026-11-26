@@ -496,3 +496,50 @@ AI đọc tệp thành phần mất thời gian, văn thư phải chờ mới t�
 3. Triển khai → Quản lý các tùy chọn triển khai → bút chì → Phiên bản mới → Triển khai. Mở /exec, phải thấy phiên bản `hs-4`.
 4. Cloudflare Pages: tải lên `frontend/index.html`, `app.js`, `hoso.js`, `style.css` và **tệp mới `bangtin.js`** (index.html nạp `?v=20`).
 5. Nên bật `installCleanupTrigger()` (nếu chưa bật) để thông báo hết hạn được xóa hẳn hằng ngày.
+
+## 19. Bản hs-5: AI đọc nhanh hơn, menu nhóm, chọn nhận đề xuất nhiệm vụ
+
+### 19.1 Tính năng
+- **AI đọc nhanh hơn**:
+  - Website gửi nhiều tệp cho AI đọc cùng lúc (mặc định 3, chỉnh bằng Script property `AI_PARALLEL`, tối đa 10).
+  - Tệp trong hồ sơ công văn và văn bản không chọn nhận đề xuất: AI chỉ trích 6 thông tin (loại, cơ quan, số ký hiệu, ngày, trích yếu, độ tin cậy), không tìm nhiệm vụ.
+  - Đọc xong mỗi tệp, máy chủ chỉ trả về văn bản đó thay vì toàn bộ dữ liệu.
+  - Gemini dùng mức suy nghĩ thấp (Script property `AI_THINKING`, mặc định `low`).
+  - Gemini báo bận (429/500/503/504) thì chờ 2 giây, 6 giây rồi thử lại ngay. Có `GEMINI_MODEL_FALLBACK` thì lần thử cuối dùng model đó.
+- **Menu nhóm**: mục lớn **Nhiệm vụ** (Tạo nhiệm vụ, Đề xuất nhiệm vụ từ AI, Giám sát nhiệm vụ, Nhiệm vụ của tôi), **Công văn** (Tải công văn, Danh sách công văn, Công văn tôi phụ trách), **Văn bản** (Tải văn bản, Kho văn bản). Bấm mục lớn để mở/đóng danh sách; nhóm chứa trang đang xem tự mở. Nhóm chỉ có một mục (văn thư, nhân viên) hiện như mục thường. Nhóm đang đóng mà có việc chờ thì hiện chấm xanh.
+- **Ô “Nhận đề xuất nhiệm vụ từ AI cho văn bản tải lên”** ở trang Tải văn bản (Hiệu trưởng, quản lý). Chỉ văn bản được đánh dấu mới được AI tìm nhiệm vụ và tạo đề xuất.
+- **Ai duyệt văn bản nấy**: văn bản Hiệu trưởng hoặc quản lý tải lên thì chính người đó duyệt phân loại và nhận đề xuất nhiệm vụ. Văn bản nhân viên, văn thư tải lên (hoặc người tải không còn là quản lý) do Hiệu trưởng duyệt.
+
+### 19.2 Script properties mới (đều không bắt buộc)
+| Tên | Giá trị | Mặc định |
+|---|---|---|
+| `AI_PARALLEL` | số tệp đọc cùng lúc, 1–10 | 3 |
+| `AI_THINKING` | `minimal`, `low`, `medium`, `high` hoặc `default` (không gửi, để model tự chọn) | `low` |
+| `GEMINI_MODEL_FALLBACK` | model dự phòng khi model chính quá tải, ví dụ `gemini-3.5-flash-lite` | (trống) |
+
+Nếu model không nhận mức suy nghĩ, hệ thống tự gọi lại không kèm mức suy nghĩ. Hãy chạy `aiSelfTest()` sau khi đổi các giá trị này.
+
+### 19.3 Triển khai
+1. Apps Script: dán lại `Code.gs`, `Db.gs`, `Api.gs`, `Docs.gs`, `Ai.gs`, `Setup.gs`.
+2. Chạy `upgrade()` một lần để thêm cột `ai_sug` vào sheet `Documents`.
+3. (Tùy chọn) Thêm Script properties ở mục 19.2.
+4. Triển khai → Quản lý các tùy chọn triển khai → bút chì → Phiên bản mới → Triển khai. Mở /exec, phải thấy phiên bản `hs-5`.
+5. Cloudflare Pages: tải lên `frontend/index.html`, `app.js`, `style.css` (index.html nạp `?v=21`).
+
+Lưu ý: đề xuất nhiệm vụ đang chờ của văn bản cũ do quản lý tự tải lên giờ chỉ quản lý đó thấy; văn bản cũ do nhân viên tải lên chỉ Hiệu trưởng thấy.
+
+## 20. Bản hs-6: nhiều người nộp cùng lúc không phải chờ nhau
+
+### 20.1 Thay đổi
+- Mọi thao tác ghi vẫn xếp hàng qua một khóa chung để Google Sheet không bị ghi đè. Trước đây việc lưu tệp lên Drive (chậm nhất, 1–3 giây/tệp) nằm trong khóa nên người sau phải chờ người trước lưu xong tệp.
+- Nay tệp đính kèm của **nộp kết quả, cập nhật tiến độ, giao nhiệm vụ, sửa nhiệm vụ, giao việc từ đề xuất AI** được lưu lên Drive **trước** khi xin khóa (tên tạm `tmp_...` ở thư mục gốc). Trong khóa chỉ ghi Sheet. Sau khi nhả khóa, tệp được chuyển vào thư mục nhiệm vụ và đặt tên chính thức như cũ.
+- Thao tác bị từ chối (không có quyền, nhiệm vụ đã hoàn thành...) thì tệp đã lưu tự vào thùng rác.
+- **Phân loại văn bản, xác nhận hồ sơ công văn, sửa tệp trong hồ sơ**: thư mục cơ quan/loại được tìm trong khóa (nhớ trong bộ đệm 6 giờ), việc chuyển tệp làm sau khi nhả khóa. Xác nhận hồ sơ nhiều tệp không còn giữ khóa lâu.
+- **Xóa văn bản, bỏ tệp khi sửa nhiệm vụ**: bỏ tệp vào thùng rác sau khi nhả khóa.
+- Thư mục trong bộ đệm bị xóa hoặc đổi trên Drive thì hệ thống tự tìm lại. `dailyCleanup` chuyển lại các tệp văn bản đã vào kho mà còn kẹt ở thư mục tạm (nếu có).
+- Thời gian giữ khóa mỗi lượt nộp giảm từ vài giây xuống dưới 1 giây.
+
+### 20.2 Triển khai
+1. Apps Script: dán lại `Code.gs`, `Api.gs`, `Docs.gs`, `Setup.gs`. Không cần chạy `upgrade()`.
+2. Triển khai → Quản lý các tùy chọn triển khai → bút chì → Phiên bản mới → Triển khai. Mở /exec, phải thấy phiên bản `hs-6`.
+3. Không cần cập nhật Cloudflare (giao diện không đổi).

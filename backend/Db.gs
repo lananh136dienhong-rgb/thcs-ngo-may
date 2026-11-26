@@ -14,7 +14,7 @@ const SCHEMA = {
   Messages: ['msg_id', 'task_id', 'sender_id', 'text', 'sent_at'],
   History: ['hist_id', 'task_id', 'actor_id', 'action', 'detail', 'at'],
   Documents: ['doc_id', 'name', 'drive_file_id', 'size_bytes', 'uploaded_by', 'uploaded_at', 'tag', 'reviewed', 'reviewed_at', 'is_deleted',
-    'agency', 'doc_no', 'summary', 'ai_status', 'ai_tries', 'ai_at', 'ai_error', 'ai_result',
+    'agency', 'doc_no', 'summary', 'ai_status', 'ai_tries', 'ai_at', 'ai_error', 'ai_result', 'ai_sug',   // ai_sug: người tải chọn nhận đề xuất nhiệm vụ từ AI
     'hs_id', 'hs_role', 'doc_date'],   // hs_id: mã hồ sơ công văn ('NHAP' = tệp đang tiếp nhận, chưa tạo hồ sơ); hs_role: main | att
   DocTags: ['tag_id', 'tag_name', 'active'],
   Notifications: ['notif_id', 'to_user_id', 'text', 'task_id', 'created_at', 'is_read'],

@@ -35,7 +35,7 @@ function apiUploadDoc_(u, r) {
       Db.refresh('Documents');
       if (docDup_(fl.name, size)) throw new AppError(dupMsg, 'BAD');
       id = nextDocId_();
-      Db.append('Documents', { doc_id: id, name: fl.name, drive_file_id: file.getId(), size_bytes: size, uploaded_by: u.user_id, uploaded_at: now_(), tag: '', reviewed: false, reviewed_at: '', is_deleted: false, agency: '', doc_no: '', summary: '', ai_status: aiEnabled_() ? 'queued' : 'off', ai_tries: 0, ai_at: '', ai_error: '', ai_result: '' });
+      Db.append('Documents', { ai_sug: !!r.sug && isMgr_(u), doc_id: id, name: fl.name, drive_file_id: file.getId(), size_bytes: size, uploaded_by: u.user_id, uploaded_at: now_(), tag: '', reviewed: false, reviewed_at: '', is_deleted: false, agency: '', doc_no: '', summary: '', ai_status: aiEnabled_() ? 'queued' : 'off', ai_tries: 0, ai_at: '', ai_error: '', ai_result: '' });
     });
   } catch (e) {
     try { file.setTrashed(true); } catch (x) { console.error(x); }
@@ -45,6 +45,21 @@ function apiUploadDoc_(u, r) {
   if (!isMgr_(u)) notify_('ADMIN', u.full_name + ' đã tải lên văn bản ' + id + ' (chờ phân loại)', '');
   const row = Db.all('Documents').find(function (d) { return d.doc_id === id; });
   return { id: id, ai: aiEnabled_(), doc: row ? docView_(row, isMgr_(u), userNames_(), u) : null };
+}
+// Ai duyệt phân loại văn bản lẻ: văn bản Hiệu trưởng/quản lý tự tải lên → chính người đó; văn bản nhân viên, văn thư tải lên
+// (hoặc người tải không còn là Hiệu trưởng/quản lý đang hoạt động) → Hiệu trưởng.
+function canClassify_(u, d, mgrIds) {
+  if (!isMgr_(u)) return false;
+  if (d.uploaded_by === u.user_id) return true;
+  let upMgr;
+  if (mgrIds) upMgr = !!mgrIds[d.uploaded_by];
+  else { const up = Db.all('Users').find(function (x) { return x.user_id === d.uploaded_by; }); upMgr = !!(up && yes_(up.active) && !yes_(up.is_deleted) && isMgr_(up)); }
+  return isAdmin_(u) && !upMgr;
+}
+function mgrIds_() {
+  const m = {};
+  Db.all('Users').forEach(function (x) { if (yes_(x.active) && !yes_(x.is_deleted) && isMgr_(x)) m[x.user_id] = 1; });
+  return m;
 }
 function doc_(id) {
   const d = Db.all('Documents').find(function (x) { return x.doc_id === String(id) && !yes_(x.is_deleted); });
@@ -105,9 +120,19 @@ function agencyFolder_(root, ag) {
   }
   return root.createFolder(ag.folder);
 }
+// Thư mục cơ quan/loại được tìm (hoặc tạo) trong khóa và nhớ trong bộ đệm; việc chuyển tệp làm sau khi nhả khóa.
+function docDirKey_(ag, tag) { return 'vb/' + ag.code + '/' + tag; }
+function docDir_(ag, tag) {
+  const root = DriveApp.getFolderById(prop_('FOLDER_VANBAN'));
+  return child_(agencyFolder_(root, ag), typeFolder_(tag));
+}
 function fileDoc_(d, ag, tag) {
-  const root = DriveApp.getFolderById(prop_('FOLDER_VANBAN')), dest = child_(agencyFolder_(root, ag), typeFolder_(tag));
-  DriveApp.getFileById(d.drive_file_id).moveTo(dest);
+  const key = docDirKey_(ag, tag), destId = dirId_(key, function () { return docDir_(ag, tag); }), fid = d.drive_file_id;
+  afterLock_(function () {
+    const f = DriveApp.getFileById(fid);
+    try { f.moveTo(DriveApp.getFolderById(destId)); }
+    catch (e) { forgetDir_(key); f.moveTo(docDir_(ag, tag)); }   // thư mục trong bộ đệm đã bị xóa/đổi: tìm lại
+  });
 }
 // Hiệu trưởng hoặc leader đồng ý (hoặc sửa) phân loại: tệp được chuyển vào thư mục, các nhiệm vụ AI gợi ý được đưa vào danh sách chờ duyệt.
 function apiConfirmDoc_(u, r) {
@@ -115,6 +140,7 @@ function apiConfirmDoc_(u, r) {
   const d = doc_(r.docId), tag = String(r.tag || ''), ag = agency_(r.agency);
   if (d.hs_id) throw new AppError('Văn bản này thuộc hồ sơ công văn, hãy xác nhận trong mục Danh sách công văn', 'BAD');
   if (yes_(d.reviewed)) throw new AppError('Văn bản này đã được phân loại rồi', 'BAD');
+  if (!canClassify_(u, d)) throw new AppError('Văn bản này do người khác tải lên nên người đó tự duyệt phân loại', 'FORBIDDEN');
   if (!Db.all('DocTags').some(function (t) { return yes_(t.active) && t.tag_name === tag; })) throw new AppError('Hãy chọn loại văn bản', 'BAD');
   if (d.ai_status === 'reading' && minutesSince_(d.ai_at) <= AI.STALE_MIN) throw new AppError('AI đang đọc văn bản này, vui lòng chờ vài giây rồi thử lại', 'BAD');
   const a = aiResult_(d), at = now_();
@@ -125,7 +151,7 @@ function apiConfirmDoc_(u, r) {
   }
   Db.update('Documents', d._row, { tag: tag, agency: ag.code, doc_no: a ? a.num : '', summary: a ? a.sum : '', reviewed: true, reviewed_at: at, ai_result: '' });
   let n = 0;
-  if (a && !a.mat) {
+  if (a && !a.mat && yes_(d.ai_sug)) {   // chỉ văn bản người tải chọn nhận đề xuất nhiệm vụ
     (a.tasks || []).forEach(function (t) {
       Db.append('AiSuggestions', { sug_id: Db.nextId('AiSuggestions', 'sug_id', 'DX-', 4), doc_id: d.doc_id, title: t.title, description: t.desc, due_date: t.due, source_text: t.src, how: t.how, status: 'pending', task_id: '', created_at: at });
       n++;
@@ -139,7 +165,8 @@ function apiConfirmDoc_(u, r) {
 // Nhiệm vụ đã tạo từ văn bản này vẫn giữ nguyên, chỉ gỡ liên kết tới văn bản.
 function wipeDoc_(d) {
   const id = d.doc_id, idRe = new RegExp(id.replace(/[-]/g, '\\-') + '(?!\\d)');
-  try { DriveApp.getFileById(d.drive_file_id).setTrashed(true); } catch (e) { console.error(e); }
+  const fid = d.drive_file_id;
+  afterLock_(function () { DriveApp.getFileById(fid).setTrashed(true); });
   Db.removeWhere('AiSuggestions', function (x) { return x.doc_id === id; });
   Db.removeWhere('TaskDocs', function (x) { return x.doc_id === id; });
   Db.removeWhere('Notifications', function (x) { return idRe.test(String(x.text)); });
